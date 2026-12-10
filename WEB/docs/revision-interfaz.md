@@ -1,6 +1,6 @@
 # Revisión de interfaz
 
-Rama: `feature/mejora-interfaz`. Fecha: 22 de octubre de 2026.
+Rama: `feature/mejora-interfaz`. Revisión inicial: 22 de octubre de 2026. Actualización: 10 de diciembre de 2026.
 
 La revisión cubre acceso, repertorio, detalle de canción, administración, creación y edición de canciones, estudio, edición de partes y ventanas de grabación y edición.
 
@@ -25,6 +25,16 @@ Las ventanas tienen nombre accesible, contención del foco, restauración del fo
 
 ## Verificación
 
+### Correcciones de la revisión para portfolio
+
+- El selector vuelve a ofrecer todos los tipos de pista que admite la API, incluidos los dos desfases y la grabación completa. Se ha retirado la opción Corneta, que no forma parte del modelo actual.
+- Los botones del selector se distribuyen en una rejilla adaptable y conservan sus etiquetas sin desbordar a 320 y 390 px.
+- El editor de información contiene el foco, lo restaura al cerrar y aplica el mismo comportamiento a los diálogos de vídeo y descarte. También conserva el foco al guardar, cuando el botón queda deshabilitado.
+- Los diagramas guardan su código como texto dentro del bloque saneado: secuencias Mermaid como `-->` ya no desaparecen por las comprobaciones de seguridad de atributos de DOMPurify. Se mantiene el saneado y el modo estricto de Mermaid.
+- Se incorpora un README del proyecto con arquitectura, arranque local, captura con datos ficticios y límites del acceso de demostración. CI/CD queda fuera de esta revisión.
+
+### Ejecución actual
+
 Desde `WEB`:
 
 ```powershell
@@ -32,8 +42,8 @@ npm.cmd run build
 npm.cmd run test:e2e:interfaz
 ```
 
-- Compilación de producción correcta, sin avisos de presupuesto.
-- 43 pruebas de Chromium correctas.
+- Compilación de producción correcta, sin avisos de presupuesto (solo avisos CommonJS de dependencias de Mermaid).
+- 54 pruebas de Chromium correctas, 11 de ellas de regresión del selector de pistas y del editor (`e2e/pruebas/reproductor-editor.spec.ts`).
 - Siete pantallas comprobadas a 320, 390, 768, 1024 y 1440 px.
 - Pruebas adicionales de filtros, estado vacío, acceso, reproducción, pestaña de información, menú móvil, ventanas y formularios nuevos.
 - Cronograma comprobado a 1680 px, también aumentando el tamaño de sus títulos para verificar que las filas se vuelven a medir, y reordenando partes mediante arrastre.

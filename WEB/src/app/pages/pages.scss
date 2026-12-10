@@ -848,6 +848,11 @@
   .ctl {
     display: grid;
     gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .ctl-tracks {
+    flex: 1 1 640px;
   }
   .ctl-title {
     color: var(--muted);
@@ -867,9 +872,9 @@
     }
   }
   .track-box {
-    display: flex;
-    align-items: center;
-    height: 46px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+    gap: 4px;
     padding: 3px;
   }
   .player button.track-seg {
@@ -878,8 +883,11 @@
     align-items: center;
     gap: 8px;
     width: auto;
-    height: 38px;
-    padding: 0 16px 0 10px;
+    min-width: 0;
+    min-height: 44px;
+    height: auto;
+    padding: 8px 10px;
+    justify-content: flex-start;
     border: 1px solid transparent;
     border-radius: 13px;
     background: transparent;
@@ -888,15 +896,6 @@
     transition:
       background var(--motion-fast),
       border-color var(--motion-fast);
-  }
-  .track-seg + .track-seg::before {
-    content: '';
-    position: absolute;
-    left: -1px;
-    top: 22%;
-    bottom: 22%;
-    width: 1px;
-    background: var(--tint-border);
   }
   .track-seg img {
     flex: none;
@@ -911,6 +910,8 @@
   }
   .track-seg span {
     display: grid;
+    min-width: 0;
+    overflow-wrap: anywhere;
     text-align: left;
     line-height: 1.15;
   }

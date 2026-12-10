@@ -23,7 +23,7 @@ import { InfoView } from '../info/info-view';
     <strong>{{ fmt(engine.position()) }} / {{ fmt(engine.duration()) }}</strong>
   </div>
 
-  <div class="ctl">
+  <div class="ctl ctl-tracks">
     <span class="ctl-title" id="pistas-title">Pistas</span>
     <div class="track-box" role="group" aria-labelledby="pistas-title">
       @for (b of trackButtons; track b.key) {
@@ -33,7 +33,7 @@ import { InfoView } from '../info/info-view';
           [attr.aria-label]="b.label + (hasTrack(b.key) ? '' : ' (sin pista)')"
           [title]="hasTrack(b.key) ? b.label : 'Esta canción no tiene pista de ' + b.label.toLowerCase()"
           (click)="toggleTrack(b.key)">
-          <img [src]="b.img" alt="" width="30" height="30">
+          @if (b.img) { <img [src]="b.img" alt="" width="30" height="30"> }
           <span><b>{{ b.label }}</b>@if (!hasTrack(b.key)) { <em>sin pista</em> }</span>
         </button>
       }
@@ -130,12 +130,13 @@ export class Cancion implements OnInit, OnDestroy {
   selectedTracks = signal<Track[]>([]);
 
   /** Botones fijos del selector. Las pistas que la canción no tenga salen bloqueadas. */
-  readonly trackButtons: { key: string; label: string; img: string }[] = [
-    { key: 'tambor', label: 'Tambor', img: 'pistas/bombo.png' },
-    { key: 'bombo', label: 'Bombo', img: 'pistas/tambor.png' },
-    { key: 'corneta', label: 'Corneta', img: 'pistas/corneta.png' },
-  ];
-  private readonly mainKeys = this.trackButtons.map(b => b.key);
+  readonly trackButtons = TRACKS.map(key => ({
+    key,
+    label: TRACK_LABEL[key],
+    // Los nombres históricos de los archivos de tambor y bombo están intercambiados.
+    img: key === 'completa' ? null : key === 'tambor' ? 'pistas/bombo.png' : 'pistas/tambor.png',
+  }));
+  private readonly mainKeys: readonly Track[] = ['tambor', 'bombo'];
 
   private poll?: number;
 
@@ -204,18 +205,17 @@ export class Cancion implements OnInit, OnDestroy {
     this.engine.setRate(this.rates[(i + 1) % this.rates.length]);
   }
 
-  hasTrack(key: string) {
-    return this.availableTracks().includes(key as Track);
+  hasTrack(key: Track) {
+    return this.availableTracks().includes(key);
   }
 
-  isOn(key: string) {
-    return this.selectedTracks().includes(key as Track);
+  isOn(key: Track) {
+    return this.selectedTracks().includes(key);
   }
 
   /** Marca o desmarca una pista. Siempre queda al menos una marcada. */
-  toggleTrack(key: string) {
-    const t = key as Track;
-    if (!this.hasTrack(key)) return;
+  toggleTrack(t: Track) {
+    if (!this.hasTrack(t)) return;
     const sel = this.selectedTracks();
     if (!sel.includes(t)) this.selectedTracks.set([...sel, t]);
     else if (sel.length > 1) this.selectedTracks.set(sel.filter(x => x !== t));

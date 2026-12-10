@@ -38,6 +38,10 @@ Las etiquetas de Repertorio usan terracota y amarillo, siempre acompañadas de t
 
 La barra inferior ofrece las tres rutas existentes en pantallas de hasta 900 px. Se oculta al abrir el menú lateral y al pasar a escritorio. El contenido reserva espacio al final para que los controles sigan siendo accesibles por encima de la barra.
 
+El selector de audio se genera a partir del catálogo tipado de pistas: tambor, bombo, desfase 1, desfase 2 y grabación completa. Las pistas ausentes aparecen deshabilitadas. Una rejilla adaptable permite que los botones pasen a varias filas sin recortar el texto, con al menos 44 px de altura. La selección inicial prioriza tambor y bombo; no añade la mezcla completa automáticamente sobre esas pistas.
+
+El editor de información y sus diálogos de vídeo y descarte contienen el foco con Angular CDK. Al cerrar un diálogo se restaura el foco anterior. Guardar devuelve el foco al texto (o al cierre en modo vista previa) antes de deshabilitar el botón, para mantener los atajos de teclado.
+
 ## Verificación
 
 Ejecutar `npm run build` y `npm run test:e2e`. La batería de interfaz cubre 320, 390, 768, 1024 y 1440 px, filtros, navegación, ventanas, foco y edición de partes. Espera a la carga de fuentes para medir texto y comprueba también los paneles de cristal.

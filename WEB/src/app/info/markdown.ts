@@ -30,7 +30,9 @@ marked.use({
     },
     code({ text, lang }) {
       if ((lang ?? '').trim().toLowerCase() === 'mermaid') {
-        return `<div class="md-mermaid" data-diagram="${esc(text)}"><pre class="md-mermaid-src">${esc(text)}</pre></div>`;
+        // El código va como texto, no en un atributo: DOMPurify elimina valores
+        // con secuencias como --> para proteger el contexto XML.
+        return `<div class="md-mermaid" data-diagram><pre class="md-mermaid-src">${esc(text)}</pre></div>`;
       }
       return false;
     },

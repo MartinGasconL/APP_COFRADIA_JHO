@@ -35,15 +35,16 @@ function load() {
 export async function renderDiagrams(root: HTMLElement) {
   const nodes = Array.from(root.querySelectorAll<HTMLElement>('.md-mermaid[data-diagram]'));
   if (!nodes.length) return;
-  const todo: HTMLElement[] = [];
+  const todo: { el: HTMLElement; src: string }[] = [];
   for (const el of nodes) {
-    const hit = cache.get(el.dataset['diagram'] ?? '');
-    if (hit) { el.innerHTML = hit; el.classList.add('is-ready'); } else todo.push(el);
+    if (el.classList.contains('is-ready') || el.classList.contains('is-error')) continue;
+    const src = el.querySelector('.md-mermaid-src')?.textContent ?? '';
+    const hit = cache.get(src);
+    if (hit) { el.innerHTML = hit; el.classList.add('is-ready'); } else todo.push({ el, src });
   }
   if (!todo.length) return;
   const mermaid = await load();
-  for (const el of todo) {
-    const src = el.dataset['diagram'] ?? '';
+  for (const { el, src } of todo) {
     if (!el.isConnected) continue;
     try {
       const ok = await mermaid.parse(src, { suppressErrors: true });

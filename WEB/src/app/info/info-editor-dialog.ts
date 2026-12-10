@@ -1,4 +1,5 @@
-import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewEncapsulation, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewEncapsulation, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { A11yModule } from '@angular/cdk/a11y';
 import { Observable, switchMap } from 'rxjs';
 import { DataService } from '../data.service';
 import { InfoView } from './info-view';
@@ -27,10 +28,11 @@ const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').re
  */
 @Component({
   selector: 'app-info-editor-dialog',
-  imports: [InfoView],
+  imports: [InfoView, A11yModule],
   encapsulation: ViewEncapsulation.None,
   template: `
-<div class="ied" role="dialog" aria-modal="true" aria-label="Editor de información" (keydown)="onKeydown($event)">
+<div class="ied" role="dialog" aria-modal="true" aria-label="Editor de información"
+  [cdkTrapFocus]="!videoPop() && !confirmClose()" [cdkTrapFocusAutoCapture]="true" (keydown)="onKeydown($event)">
   <header class="ied-bar">
     <div class="ied-title">
       <p>EDITOR DE INFORMACIÓN</p>
@@ -54,10 +56,10 @@ const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 
     <div class="ied-actions">
       @if (notice()) { <span class="ied-notice" role="status">{{ notice() }}</span> }
-      <button type="button" class="ied-save" (click)="save()" [disabled]="saving() || !dirty()">
+      <button #saveButton type="button" class="ied-save" (click)="save()" [disabled]="saving() || !dirty()">
         {{ saving() ? 'Guardando…' : dirty() ? 'Guardar' : 'Guardado' }}
       </button>
-      <button type="button" class="ied-close" (click)="requestClose()" aria-label="Cerrar editor" title="Cerrar">
+      <button #closeButton type="button" class="ied-close" (click)="requestClose()" aria-label="Cerrar editor" title="Cerrar">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
     </div>
@@ -70,7 +72,7 @@ const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').re
       <div class="ied-pane ied-md" [style.flex-basis]="mode() === 'split' ? 'calc(' + split() + '% - 7px)' : null">
         <div class="ied-editwrap">
           <div #mirror class="ied-text ied-mirror" aria-hidden="true" [innerHTML]="mirrorHtml()"></div>
-          <textarea #ta class="ied-text ied-input" [value]="md()" spellcheck="true" aria-label="Contenido en Markdown"
+          <textarea #ta cdkFocusInitial class="ied-text ied-input" [value]="md()" spellcheck="true" aria-label="Contenido en Markdown"
             placeholder="## Un título&#10;&#10;Escribe aquí en Markdown…&#10;Pulsa con el botón derecho (o mantén pulsado) para insertar imágenes, vídeos o diagramas."
             (input)="onInput()" (scroll)="syncScroll()" (click)="onCaret()" (keyup)="onKeyup($event)"
             (contextmenu)="onContext($event)" (pointerdown)="onPointerDown($event)" (pointermove)="onPointerMove($event)"
@@ -149,10 +151,10 @@ const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 
   @if (videoPop()) {
     <div class="ied-pop-back" (mousedown)="videoPop.set(false)">
-      <div class="ied-pop" role="dialog" aria-label="Insertar vídeo" (mousedown)="$event.stopPropagation()">
+      <div class="ied-pop" role="dialog" aria-modal="true" aria-label="Insertar vídeo" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (mousedown)="$event.stopPropagation()">
         <h3>Insertar vídeo</h3>
         <label>Enlace de YouTube o archivo .mp4
-          <input type="url" [value]="videoUrl()" (input)="videoUrl.set($any($event.target).value)" (keydown.enter)="addVideo()" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
+          <input cdkFocusInitial type="url" [value]="videoUrl()" (input)="videoUrl.set($any($event.target).value)" (keydown.enter)="addVideo()" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
         </label>
         <label>Título
           <input type="text" [value]="videoTitle()" (input)="videoTitle.set($any($event.target).value)" (keydown.enter)="addVideo()" placeholder="Opcional" autocomplete="off">
@@ -168,11 +170,11 @@ const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 
   @if (confirmClose()) {
     <div class="ied-pop-back">
-      <div class="ied-pop" role="alertdialog" aria-label="Cambios sin guardar">
+      <div class="ied-pop" role="alertdialog" aria-modal="true" aria-label="Cambios sin guardar" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
         <h3>Hay cambios sin guardar</h3>
         <p>Si cierras ahora se perderán los cambios que no hayas guardado.</p>
         <div class="ied-pop-actions">
-          <button type="button" class="ghost" (click)="confirmClose.set(false)">Seguir editando</button>
+          <button cdkFocusInitial type="button" class="ghost" (click)="confirmClose.set(false)">Seguir editando</button>
           <button type="button" class="main" (click)="closed.emit()">Descartar y cerrar</button>
         </div>
       </div>
@@ -266,7 +268,7 @@ const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 }
   `],
 })
-export class InfoEditorDialog implements OnInit, AfterViewInit, OnDestroy {
+export class InfoEditorDialog implements OnInit, OnDestroy {
   private data = inject(DataService);
 
   markdown = input.required<string>();
@@ -299,6 +301,8 @@ export class InfoEditorDialog implements OnInit, AfterViewInit, OnDestroy {
   confirmClose = signal(false);
 
   private ta = viewChild<ElementRef<HTMLTextAreaElement>>('ta');
+  private saveButton = viewChild.required<ElementRef<HTMLButtonElement>>('saveButton');
+  private closeButton = viewChild.required<ElementRef<HTMLButtonElement>>('closeButton');
   private mirror = viewChild<ElementRef<HTMLElement>>('mirror');
   private pv = viewChild<ElementRef<HTMLElement>>('pv');
   private body = viewChild.required<ElementRef<HTMLElement>>('body');
@@ -325,10 +329,6 @@ export class InfoEditorDialog implements OnInit, AfterViewInit, OnDestroy {
     document.addEventListener('pointerdown', this.onDocPointer, true);
   }
 
-  ngAfterViewInit() {
-    setTimeout(() => this.ta()?.nativeElement.focus());
-  }
-
   ngOnDestroy() {
     document.body.style.overflow = this.prevOverflow;
     window.removeEventListener('resize', this.onResize);
@@ -348,6 +348,10 @@ export class InfoEditorDialog implements OnInit, AfterViewInit, OnDestroy {
   // ---------- Guardar / cerrar
   save() {
     if (this.saving() || !this.dirty()) return;
+    // Deshabilitar el botón enfocado enviaría el foco al body y perderíamos Escape.
+    if (document.activeElement === this.saveButton().nativeElement) {
+      (this.ta()?.nativeElement ?? this.closeButton().nativeElement).focus();
+    }
     this.saving.set(true);
     this.error.set('');
     const text = this.md();
