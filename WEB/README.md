@@ -1,10 +1,10 @@
-﻿# Cliente Angular del repertorio
+# Cliente Angular del repertorio
 
 La descripción del producto, arquitectura, arranque de MySQL/API y límites de la demo están en el [README del proyecto](../README.md).
 
 ## Desarrollo
 
-Con Node.js 22.12 o posterior de la rama 22 LTS y npm 11:
+Con Node.js 24 LTS y npm 11:
 
 ```bash
 npm ci

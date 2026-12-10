@@ -1,0 +1,73 @@
+name: CI API
+
+# Barrera de calidad: mvn test contra un MySQL efímero.
+# El contextLoads arranca Spring + Flyway sobre una BD vacía, así que este workflow también valida
+# que las migraciones aplican desde cero y que las entidades coinciden con el esquema resultante.
+on:
+  push:
+    branches: [main, "release/**"]
+  pull_request:
+    branches: [main, "release/**"]
+  # Permite que docker-api.yml (deploy por tag api-v*) reutilice este job como
+  # gate previo: los pushes de tag no disparan el trigger `branches:` de arriba.
+  workflow_call:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_DATABASE: cofradia
+          MYSQL_USER: cofradia
+          MYSQL_PASSWORD: cofradia
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Flyway guarda el checksum de cada migración aplicada: modificar una ya publicada rompe cualquier base existente.
+      - name: Las migraciones existentes no se modifican
+        if: github.event_name == 'pull_request'
+        run: |
+          dir=API/src/main/resources/db/migration
+          base="origin/${{ github.base_ref }}"
+          changed=$(git diff --name-status --diff-filter=MDR "$base"...HEAD -- "$dir")
+          if [ -n "$changed" ]; then
+            echo "::error::No se pueden modificar, borrar ni renombrar migraciones ya existentes. Añade una nueva:"
+            echo "$changed"
+            exit 1
+          fi
+          max=$(git ls-tree -r --name-only "$base" -- "$dir" | sed -nE 's#.*/V([0-9]+)__.*#\1#p' | sort -n | tail -1)
+          for f in $(git diff --name-only --diff-filter=A "$base"...HEAD -- "$dir"); do
+            v=$(basename "$f" | sed -nE 's/^V([0-9]+)__.*/\1/p')
+            if [ -z "$v" ] || [ "$v" -le "${max:-0}" ]; then
+              echo "::error file=$f::La versión de una migración nueva debe ser mayor que V${max} (la más alta en ${{ github.base_ref }})."
+              exit 1
+            fi
+          done
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+
+      - name: Tests
+        working-directory: API
+        env:
+          COFRADIA_DB_URL: jdbc:mysql://127.0.0.1:3306/cofradia?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Europe/Madrid&characterEncoding=utf8
+          COFRADIA_DB_USERNAME: cofradia
+          COFRADIA_DB_PASSWORD: cofradia
+        run: mvn -B test
