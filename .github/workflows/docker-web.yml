@@ -28,7 +28,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Resolve tag metadata
         id: meta
@@ -98,7 +98,7 @@ jobs:
 
     steps:
       - name: Checkout deploy files
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Check Podman runtime
         shell: bash
