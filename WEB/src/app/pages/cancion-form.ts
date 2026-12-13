@@ -1,5 +1,7 @@
+import { PartColorPipe } from '../part-color.pipe';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { A11yModule } from '@angular/cdk/a11y';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, map, of, throwError } from 'rxjs';
@@ -7,7 +9,8 @@ import { DataService, Parte, ParteTrack, Song, TrackInfo, TRACKS, Track, TRACK_L
 import { RecorderDialog } from './recorder-dialog';
 import { PartRangeBar, TimeRange } from './part-range-bar';
 import { AudioEngine, TrackWindow } from '../audio-engine';
-import { InfoEditor } from '../info/info-editor';
+import { InfoView } from '../info/info-view';
+import { InfoEditorDialog } from '../info/info-editor-dialog';
 
 const COLORS = ['#910000', '#6d28d9', '#0e7490', '#c2410c', '#15803d', '#a16207'];
 const LABEL = TRACK_LABEL;
@@ -16,7 +19,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 @Component({
-  imports: [CommonModule, FormsModule, RouterLink, RecorderDialog, PartRangeBar, InfoEditor],
+  imports: [PartColorPipe, CommonModule, FormsModule, RouterLink, RecorderDialog, PartRangeBar, InfoView, InfoEditorDialog, A11yModule],
   template: `
 @if (!ready()) {
   <a class="back" routerLink="/administracion/canciones">← Canciones</a>
@@ -27,7 +30,7 @@ const STATUS_LABEL: Record<string, string> = {
   <div>
     <p>ADMINISTRACIÓN · {{ editing ? 'EDICIÓN' : 'ALTA' }}</p>
     <h1>{{ editing ? 'Editar canción' : 'Crear canción' }}</h1>
-    <span>El audio se sube al seleccionarlo. La canción y las partes se guardan con el botón de abajo.</span>
+    <span>Edita los datos, organiza las partes y prepara las pistas de la canción.</span>
   </div>
 </header>
 
@@ -40,18 +43,34 @@ const STATUS_LABEL: Record<string, string> = {
         <label>Tempo (BPM)<input [(ngModel)]="song.bpm" type="number"></label>
       </div>
       <label>Descripción<textarea [(ngModel)]="song.description"></textarea></label>
-      <label>Duración <small>segundos</small><input [(ngModel)]="song.duration" type="number"></label>
+      <label>Duración (segundos)<input [(ngModel)]="song.duration" type="number"></label>
       <div class="checks">
         <label><input [(ngModel)]="song.procesion" type="checkbox"> Procesión</label>
         <label><input [(ngModel)]="song.exhibicion" type="checkbox"> Exhibición</label>
       </div>
     </section>
 
-    <app-info-editor [(markdown)]="song.info" [ensureSong]="ensureSaved" />
+    <section class="card section info-card">
+      <div class="info-head">
+        <div>
+          <span>INFORMACIÓN DE LA CANCIÓN</span>
+          <h2>Consejos e indicaciones</h2>
+        </div>
+        <button type="button" class="info-edit" (click)="infoOpen.set(true)" title="Abrir editor" aria-label="Abrir editor de información">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4"/></svg>
+          Abrir editor
+        </button>
+      </div>
+      <p class="section-help">Es lo que verán los socios en la pestaña Información de esta canción.</p>
+      <div class="info-peek"><app-info-view [markdown]="song.info" emptyText="Aún no hay información. Pulsa «Abrir editor» para escribirla." /></div>
+    </section>
+    @if (infoOpen()) {
+      <app-info-editor-dialog [markdown]="song.info" [title]="song.title || 'Nueva canción'" [ensureSong]="ensureSaved" [saveFn]="saveInfo" (closed)="infoOpen.set(false)" />
+    }
 
     <section class="card section">
       <h2>Pistas</h2>
-      <p class="section-help">Opcionales. Al seleccionar un fichero (MP3, WAV, M4A, MP4…) o grabar, se sube a la API al momento.</p>
+      <p class="section-help">Sube un archivo de audio o graba cada instrumento. Las pistas se guardan al subirlas.</p>
       <div class="track-upload">
         @for (track of tracks; track track) {
         <div class="track-card">
@@ -91,7 +110,7 @@ const STATUS_LABEL: Record<string, string> = {
       <div class="parts-list">
         @for (part of song.partes; track $index; let index = $index) {
         <button (click)="openPart(index)">
-          <i [style.background]="part.color"></i>
+          <i [style.background]="part.color | partColor"></i>
           <span><b>{{ part.name }}</b><small>{{ fmt(part.start) }} — {{ fmt(part.end) }} · {{ part.note || 'Sin nota' }}</small></span>
           <em>{{ part.tracks.length }} pistas</em>
           <strong>Editar ›</strong>
@@ -131,7 +150,7 @@ const STATUS_LABEL: Record<string, string> = {
             [class.available]="!!r"
             [style.left.%]="(r ? r.start : part.start) / song.duration * 100"
             [style.width.%]="((r ? r.end : part.end) - (r ? r.start : part.start)) / song.duration * 100"
-            [style.--part-color]="part.color" (click)="openPart($index)">
+            [style.--part-color]="part.color | partColor" [title]="part.name + ' · ' + fmt(r ? r.start : part.start) + ' — ' + fmt(r ? r.end : part.end)" [attr.aria-label]="'Editar ' + part.name" (click)="openPart($index)">
             <span>{{ part.name }}</span>
           </button>
           }
@@ -145,7 +164,7 @@ const STATUS_LABEL: Record<string, string> = {
     <h2>Resumen</h2>
     <p><b>{{ song.partes.length }}</b> partes definidas</p>
     <p><b>{{ trackCount() }}</b> pistas subidas</p>
-    <p>Se guarda en MySQL mediante la API.</p>
+    <p>Guarda la canción para que los socios vean los cambios en el repertorio.</p>
   </aside>
 </section>
 
@@ -158,10 +177,10 @@ const STATUS_LABEL: Record<string, string> = {
 
 @if (showPopup()) {
 <div class="modal-backdrop" (click)="closePart()">
-  <form class="part-modal" (click)="$event.stopPropagation()" (ngSubmit)="savePart()">
+  <form class="part-modal" role="dialog" aria-modal="true" aria-labelledby="part-dialog-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="closePart()" (click)="$event.stopPropagation()" (ngSubmit)="savePart()">
     <header>
-      <div><p>PARTE</p><h2>{{ editingPartIndex() === null ? 'Añadir parte' : 'Editar parte' }}</h2></div>
-      <button type="button" (click)="closePart()">×</button>
+      <div><p>PARTE</p><h2 id="part-dialog-title">{{ editingPartIndex() === null ? 'Añadir parte' : 'Editar parte' }}</h2></div>
+      <button type="button" aria-label="Cerrar edición de parte" (click)="closePart()">×</button>
     </header>
     <label>Título<input [(ngModel)]="partDraft.name" name="title" required></label>
     <label>Descripción / nota<textarea [(ngModel)]="partDraft.note" name="note"></textarea></label>
@@ -249,7 +268,7 @@ const STATUS_LABEL: Record<string, string> = {
 }
 }
   `,
-  styleUrl: './pages.scss',
+
 })
 export class CancionForm implements OnInit, OnDestroy {
   data = inject(DataService);
@@ -348,6 +367,14 @@ export class CancionForm implements OnInit, OnDestroy {
   }
 
   /** Id de la canción; si es nueva la crea antes (para poder subir archivos incrustados a la información). */
+  infoOpen = signal(false);
+
+  /** Aplica el texto del editor a la canción; si ya existe, la guarda. Si es nueva, se guardará con ella. */
+  saveInfo = (info: string): Observable<unknown> => {
+    this.song.info = info;
+    return this.song.id ? this.data.update(this.song) : of(null);
+  };
+
   ensureSaved = (): Observable<number> => {
     if (this.song.id) return of(this.song.id);
     if (!this.song.title.trim()) return throwError(() => new Error('Ponle un título a la canción antes de subir archivos.'));

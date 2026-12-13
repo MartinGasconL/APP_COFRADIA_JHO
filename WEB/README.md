@@ -1,59 +1,46 @@
-# WebCofradia
+﻿# Cliente Angular del repertorio
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.14.
+La descripción del producto, arquitectura, arranque de MySQL/API y límites de la demo están en el [README del proyecto](../README.md).
 
-## Development server
+## Desarrollo
 
-To start a local development server, run:
-
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+Con Node.js 22.12 o posterior de la rama 22 LTS y npm 11:
 
 ```bash
-ng generate component component-name
+npm ci
+npm start -- --host 127.0.0.1 --port 4300 --ssl=false
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Abre http://localhost:4300. Las peticiones `/api` se redirigen a http://localhost:8080 usando `proxy.conf.json`. El acceso simulado es `admin / admin`; no protege la API.
+
+El servidor tiene HTTPS configurado por defecto en `angular.json`. La opción `--ssl=false` permite arrancar en localhost sin certificados. Para grabar desde un móvil en la LAN, consulta [certs/generate.sh](certs/generate.sh).
+
+## Compilación y pruebas
 
 ```bash
-ng generate --help
+npm run build
+npx playwright install chromium
+npm run test:e2e
 ```
 
-## Building
+La compilación de producción se genera en `dist/web-cofradia/`. En un despliegue, el servidor debe servir el cliente, redirigir las rutas de Angular a `index.html` y enviar `/api` a la API.
 
-To build the project run:
+Las pruebas e2e arrancan el frontend e interceptan las peticiones del backend. No necesitan una base de datos ni archivos de audio reales. Por defecto se ejecutan en Chromium y usan `http://localhost:4300`; `COFRADIA_FRONTEND_URL` permite escoger otro puerto. Con `CI=true` no se reutiliza un servidor existente.
 
-```bash
-ng build
-```
+- `npm run test:e2e:interfaz`: pruebas etiquetadas `@interfaz`.
+- `npm run test:e2e:ui`: explorador interactivo de Playwright.
+- `npx playwright show-report`: informe HTML de la última ejecución.
+- `npx playwright test reproductor-editor.spec.ts`: regresiones del selector y editor de información.
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+Las capturas y trazas se guardan en `test-results/`; el informe, en `playwright-report/`. Ambos quedan fuera de Git. El script `npm test` corresponde al runner unitario de Angular; esta rama concentra su cobertura en Playwright y todavía no incorpora una batería unitaria propia.
 
-## Running unit tests
+## Organización
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+- `src/app/pages/`: repertorio, canciones y estudio.
+- `src/app/layout/`: navegación y estructura de la aplicación.
+- `src/app/info/`: editor, saneado de Markdown y diagramas.
+- `src/app/audio-engine.ts`: reproducción sincronizada con Web Audio API.
+- `src/styles/`: tokens y patrones visuales compartidos.
+- `e2e/`: fixtures ficticios y pruebas de regresión.
 
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Consulta [el sistema visual](docs/design-system.md) y [la revisión de interfaz](docs/revision-interfaz.md) antes de ampliar componentes. Las pruebas del cliente no sustituyen una validación con la API real ni una revisión de micrófono y Safari/iOS.
