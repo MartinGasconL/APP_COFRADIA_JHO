@@ -34,9 +34,12 @@ server:
         same-site: lax
         max-age: 7d
 cofradia:
+  # Versión desplegada (la pone el despliegue a partir de la etiqueta api-vX.Y.Z).
+  version: ${COFRADIA_VERSION:dev}
   # Contraseña inicial del usuario admin. Solo se usa si su contraseña todavía es la temporal de la
   # migración V1; después se ignora (se cambia desde la aplicación).
   admin-initial-password: ${COFRADIA_ADMIN_PASSWORD:}
+  fianza-por-pieza: ${COFRADIA_FIANZA_POR_PIEZA:20.00}
   media-dir: ${COFRADIA_MEDIA_DIR:media}
   # Binarios de FFmpeg. Si no están en el PATH, indica la ruta absoluta.
   # Sin FFmpeg la API sigue funcionando: acepta audio ya reproducible (mp3/wav/ogg/webm/m4a)

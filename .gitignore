@@ -19,6 +19,9 @@
 # Audio subido en local
 /API/media/
 
+# Datos reales (inventario, socios, préstamos): nunca en el repo ni en Flyway
+/API/scripts/local/
+
 # API (Java / Maven)
 target/
 *.class

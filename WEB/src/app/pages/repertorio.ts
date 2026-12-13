@@ -10,7 +10,7 @@ import { DataService, Song } from '../data.service';
   template: `
 <header class="head repertoire-hero">
   <div class="hero-copy"><p>LA MÚSICA QUE NOS UNE</p><h1>Repertorio<span>Un mismo compás.</span></h1><span>Encuentra tu marcha, escucha cada parte<br class="desktop-break"> y prepárate para tocar juntos.</span></div>
-  <div class="hero-art" aria-hidden="true"><div class="glass-ring ring-one"></div><div class="glass-ring ring-two"></div><span class="art-note">♬</span><span class="art-caption">TRADICIÓN · RITMO · UNIÓN</span></div>
+  <div class="hero-art" aria-hidden="true"><div class="glass-ring ring-one"></div><div class="glass-ring ring-two"></div><span class="art-note">♬</span></div>
 </header>
 
 <section class="filters glass-panel" aria-label="Filtrar repertorio">

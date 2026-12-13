@@ -50,7 +50,12 @@ test('acceso de escritorio con la nueva composición @interfaz', async ({ page }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/login');
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  await expect(page.getByRole('heading', { name: 'La fuerza de tocar juntos.' })).toBeVisible();
+  await expect(page.getByText('Inicia sesión para acceder a tu espacio.')).toBeVisible();
+  await expect(page.getByText('La fuerza de tocar juntos.')).toHaveCount(0);
+  // Logo centrado en la tarjeta
+  const tarjeta = (await page.locator('main section').boundingBox())!;
+  const logo = (await page.locator('.login-logo').boundingBox())!;
+  expect(Math.abs(tarjeta.x + tarjeta.width / 2 - (logo.x + logo.width / 2))).toBeLessThan(1);
   await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('login-1440.png'), fullPage: true });
 });
