@@ -1,0 +1,207 @@
+name: Build and deploy API
+
+# Se despliega al crear una etiqueta api-vX.Y.Z (producción) o api-vX.Y.Z-pre.N (entorno pre).
+on:
+  push:
+    tags:
+      - "api-v*"
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE_NAME: cofradia-api
+
+jobs:
+  test:
+    name: Run tests before deploy
+    uses: ./.github/workflows/ci-api.yml
+
+  build:
+    name: Build and publish API image
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      image: ${{ steps.meta.outputs.image }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve tag metadata
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          tag="${GITHUB_REF_NAME}"
+          if [[ "$tag" =~ ^api-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            version="${tag#api-v}"
+          else
+            echo "::error::Invalid tag '$tag'. Use api-vX.Y.Z[-suffix]."
+            exit 1
+          fi
+
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          image="ghcr.io/${owner}/${IMAGE_NAME}"
+
+          {
+            echo "version=${version}"
+            echo "image=${image}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: API
+          file: API/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Las etiquetas con «-pre.» van al entorno pre; el resto, a prod. Cada entorno tiene sus propios secretos y variables.
+  deploy:
+    name: Deploy API to ${{ contains(github.ref_name, '-pre.') && 'PRE' || 'PROD' }}
+    needs: build
+    runs-on: [self-hosted, linux]
+    environment: ${{ contains(github.ref_name, '-pre.') && 'pre' || 'prod' }}
+    concurrency:
+      group: deploy-api-${{ contains(github.ref_name, '-pre.') && 'pre' || 'prod' }}
+      cancel-in-progress: false
+
+    env:
+      PODMAN_COMPOSE_PROVIDER: podman-compose
+      DEPLOY_DIR: /srv/apps/${{ contains(github.ref_name, '-pre.') && 'pre' || 'pro' }}/cofradia/api
+      COFRADIA_ENV: ${{ contains(github.ref_name, '-pre.') && 'pre' || 'pro' }}
+      COFRADIA_API_VERSION: ${{ needs.build.outputs.version }}
+      COFRADIA_API_IMAGE: ${{ needs.build.outputs.image }}
+      COFRADIA_DOCKER_NETWORK: ${{ vars.COFRADIA_DOCKER_NETWORK }}
+      DB_HOST: ${{ vars.DB_HOST }}
+      DB_PORT: ${{ vars.DB_PORT }}
+      DB_NAME: ${{ vars.DB_NAME }}
+      DB_USER: ${{ vars.DB_USER }}
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      CORS_ORIGINS: ${{ vars.CORS_ORIGINS }}
+
+    steps:
+      - name: Checkout deploy files
+        uses: actions/checkout@v4
+
+      - name: Check Podman runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          podman info >/dev/null
+          command -v podman-compose >/dev/null
+          podman compose version
+
+      - name: Write deploy files
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for name in COFRADIA_API_VERSION COFRADIA_API_IMAGE COFRADIA_DOCKER_NETWORK DB_HOST DB_USER DB_PASSWORD CORS_ORIGINS; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required deployment variable: $name"
+              exit 1
+            fi
+          done
+
+          # La versión debe ser explícita (nunca latest ni vacía).
+          if [ "$COFRADIA_API_VERSION" = "latest" ]; then
+            echo "::error::COFRADIA_API_VERSION no puede ser 'latest'"
+            exit 1
+          fi
+
+          mkdir -p "$DEPLOY_DIR"
+          install -m 644 deploy/api/docker-compose.prod.yml "$DEPLOY_DIR/docker-compose.yml"
+
+          # El .env de Docker Compose lee las comillas simples tal cual: no se admiten comillas ni saltos de línea.
+          emit() {
+            case "$2" in *"'"*|*$'\n'*) echo "::error::El valor de $1 contiene comillas simples o saltos de línea"; exit 1;; esac
+            printf "%s='%s'\n" "$1" "$2"
+          }
+
+          # El .env contiene secretos: solo legible por el usuario del runner.
+          umask 077
+          {
+            emit COFRADIA_ENV "$COFRADIA_ENV"
+            emit COFRADIA_API_VERSION "$COFRADIA_API_VERSION"
+            emit COFRADIA_API_IMAGE "$COFRADIA_API_IMAGE"
+            emit COFRADIA_DOCKER_NETWORK "$COFRADIA_DOCKER_NETWORK"
+            emit DB_HOST "$DB_HOST"
+            emit DB_PORT "${DB_PORT:-3306}"
+            emit DB_NAME "${DB_NAME:-cofradia}"
+            emit DB_USER "$DB_USER"
+            emit DB_PASSWORD "$DB_PASSWORD"
+            emit CORS_ORIGINS "$CORS_ORIGINS"
+          } > "$DEPLOY_DIR/.env"
+
+      - name: Pull and restart API
+        shell: bash
+        env:
+          # Credenciales de ghcr solo para este job, en un directorio temporal.
+          REGISTRY_AUTH_FILE: ${{ runner.temp }}/cofradia-auth-api-${{ github.run_id }}-${{ github.run_attempt }}.json
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          trap 'podman logout ghcr.io >/dev/null 2>&1 || true; rm -f "$REGISTRY_AUTH_FILE"' EXIT
+
+          umask 077
+          echo "$GHCR_TOKEN" | podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+          cd "$DEPLOY_DIR"
+          container="cofradia-${COFRADIA_ENV}-api"
+          expected="${COFRADIA_API_IMAGE}:${COFRADIA_API_VERSION}"
+
+          podman network inspect "$COFRADIA_DOCKER_NETWORK" >/dev/null
+          podman compose --env-file .env config >/dev/null
+          podman pull "$expected"
+
+          # Un contenedor con este nombre ajeno al proyecto compose provoca un
+          # conflicto de nombre en `up -d`: se elimina antes si existe.
+          if podman container exists "$container"; then
+            podman rm -f "$container"
+          fi
+
+          podman compose --env-file .env up -d --force-recreate api
+          podman compose --env-file .env ps
+
+          # Spring + Flyway tardan en arrancar: el contenedor debe seguir en marcha
+          # y sin reiniciarse tras la espera.
+          sleep 45
+          running="$(podman inspect -f '{{.State.Running}}' "$container")"
+          status="$(podman inspect -f '{{.State.Status}}' "$container")"
+          if [ "$running" != "true" ] || [ "$status" != "running" ]; then
+            echo "::error::Container $container no está estable tras el deploy (running=$running, status=$status)."
+            podman logs "$container" --tail 100 || true
+            exit 1
+          fi
+
+          actual="$(podman inspect -f '{{.ImageName}}' "$container")"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::Container $container is using image '$actual', expected '$expected'."
+            exit 1
+          fi
+
+      - name: Show API logs
+        shell: bash
+        run: |
+          podman logs "cofradia-${COFRADIA_ENV}-api" --tail 100

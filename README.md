@@ -30,7 +30,7 @@ El navegador solicita `/api` al mismo origen. En desarrollo, Angular lo redirige
 
 ## Arranque local
 
-Requisitos: Git, Node.js 22.12 o posterior de la rama 22 LTS, npm 11 y Docker con Compose. La opción con contenedores incluye Java, Maven y FFmpeg para la API.
+Requisitos: Git, Node.js 24 LTS, npm 11 y Docker con Compose. La opción con contenedores incluye Java, Maven y FFmpeg para la API.
 
 ```bash
 git clone https://github.com/MartinGasconL/APP_COFRADIA_JHO.git
@@ -72,11 +72,29 @@ Playwright arranca el servidor de desarrollo en el puerto 4300. Utiliza datos fi
 
 Las pruebas cubren ventanas de 320, 390, 768, 1024 y 1440 px, selección de pistas, navegación, formularios, foco de diálogos, guardado simulado y renderizado de Markdown. El detalle de resultados y límites está en [la revisión de interfaz](WEB/docs/revision-interfaz.md).
 
+## Integración y despliegue
+
+Los workflows de [.github/workflows](.github/workflows) separan la barrera de calidad del despliegue:
+
+| Workflow         | Cuándo                                     | Qué hace                                                                                                                                                                |
+| ---------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci-api.yml`     | Push y PR a `main` y `release/**`          | `mvn test` contra un MySQL efímero: Flyway aplica todas las migraciones desde cero e Hibernate valida el esquema. En los PR impide modificar migraciones ya publicadas. |
+| `ci-web.yml`     | Push y PR a `main` y `release/**`          | `npm ci` y compilación de producción de Angular.                                                                                                                        |
+| `docker-api.yml` | Etiqueta `api-vX.Y.Z` o `api-vX.Y.Z-pre.N` | Repite `ci-api`, publica la imagen en GHCR y la despliega con Podman Compose en un runner propio.                                                                       |
+| `docker-web.yml` | Etiqueta `web-vX.Y.Z` o `web-vX.Y.Z-pre.N` | Repite `ci-web`, publica la imagen nginx en GHCR y la despliega del mismo modo.                                                                                         |
+
+Las etiquetas con `-pre.` van al entorno `pre`; el resto, a `prod`. Cada entorno de GitHub define sus propias variables y secretos:
+
+- Variables: `COFRADIA_DOCKER_NETWORK`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `CORS_ORIGINS` y, opcionalmente, `BASIC_AUTH_USER`.
+- Secretos: `DB_PASSWORD` y, si se usa autenticación básica, `BASIC_AUTH_PASSWORD`.
+
+Los ficheros de Compose de producción están en [deploy/](deploy). La API guarda los archivos subidos en el volumen `cofradia-<entorno>-media`, que se conserva entre despliegues. nginx sirve el cliente, reenvía `/api` a la API del mismo entorno y puede pedir usuario y contraseña mientras el acceso de la aplicación siga siendo simulado.
+
 ## Estado y límites
 
 Este repositorio es un proyecto en desarrollo y una muestra de portfolio. **El acceso admin/admin es una simulación en el cliente, no autenticación ni autorización de la API.** El modo local incluye credenciales de desarrollo. No debe exponerse como servicio público con datos reales sin implementar esos controles.
 
-La batería automatizada usa Chromium y una API simulada. La persistencia real, la grabación física y Safari/iOS necesitan comprobaciones de integración independientes. CI/CD queda pendiente.
+La batería automatizada usa Chromium y una API simulada. La persistencia real, la grabación física y Safari/iOS necesitan comprobaciones de integración independientes.
 
 La gestión de socios, inventario y préstamos se desarrolla en una rama separada y no forma parte de esta versión del repertorio.
 

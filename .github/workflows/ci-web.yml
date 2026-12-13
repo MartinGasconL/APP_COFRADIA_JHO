@@ -1,0 +1,33 @@
+name: CI web
+
+# Barrera de calidad: build de producción.
+# Los despliegues (docker-web.yml) van por tags; este workflow protege main y release/*.
+on:
+  push:
+    branches: [main, "release/**"]
+  pull_request:
+    branches: [main, "release/**"]
+  # Permite que docker-web.yml (deploy por tag web-v*) reutilice este job como
+  # gate previo: los pushes de tag no disparan el trigger `branches:` de arriba.
+  workflow_call:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: WEB
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: WEB/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Build de producción
+        run: npx ng build

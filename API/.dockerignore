@@ -1,0 +1,6 @@
+target/
+media/
+deploy/
+.github/
+.git/
+*.log

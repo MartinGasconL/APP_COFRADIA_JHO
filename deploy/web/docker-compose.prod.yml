@@ -1,0 +1,24 @@
+name: cofradia-${COFRADIA_ENV}-web
+
+services:
+  web:
+    image: ${COFRADIA_WEB_IMAGE:?falta COFRADIA_WEB_IMAGE}:${COFRADIA_WEB_VERSION:?falta COFRADIA_WEB_VERSION (no se admite latest)}
+    container_name: cofradia-${COFRADIA_ENV}-web
+    labels:
+      cofradia.environment: ${COFRADIA_ENV}
+      cofradia.service: web
+    environment:
+      # nginx reenvía /api al contenedor de la API de este mismo entorno
+      API_UPSTREAM: http://cofradia-${COFRADIA_ENV}-api:8080
+      BASIC_AUTH_USER: ${BASIC_AUTH_USER:-}
+      BASIC_AUTH_PASSWORD: ${BASIC_AUTH_PASSWORD:-}
+    mem_limit: 128m
+    networks:
+      - cofradia
+    # podman-restart.service solo levanta tras un reinicio los contenedores con restart=always
+    restart: always
+
+networks:
+  cofradia:
+    name: ${COFRADIA_DOCKER_NETWORK}
+    external: true

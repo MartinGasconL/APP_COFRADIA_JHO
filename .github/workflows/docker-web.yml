@@ -1,0 +1,200 @@
+name: Build and deploy web
+
+# Se despliega al crear una etiqueta web-vX.Y.Z (producción) o web-vX.Y.Z-pre.N (entorno pre).
+on:
+  push:
+    tags:
+      - "web-v*"
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE_NAME: cofradia-web
+
+jobs:
+  test:
+    name: Run build before deploy
+    uses: ./.github/workflows/ci-web.yml
+
+  build:
+    name: Build and publish web image
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      image: ${{ steps.meta.outputs.image }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve tag metadata
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          tag="${GITHUB_REF_NAME}"
+          if [[ "$tag" =~ ^web-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            version="${tag#web-v}"
+          else
+            echo "::error::Invalid tag '$tag'. Use web-vX.Y.Z[-suffix]."
+            exit 1
+          fi
+
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          image="ghcr.io/${owner}/${IMAGE_NAME}"
+
+          {
+            echo "version=${version}"
+            echo "image=${image}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: WEB
+          file: WEB/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Las etiquetas con «-pre.» van al entorno pre; el resto, a prod. Cada entorno tiene sus propios secretos y variables.
+  deploy:
+    name: Deploy web to ${{ contains(github.ref_name, '-pre.') && 'PRE' || 'PROD' }}
+    needs: build
+    runs-on: [self-hosted, linux]
+    environment: ${{ contains(github.ref_name, '-pre.') && 'pre' || 'prod' }}
+    concurrency:
+      group: deploy-web-${{ contains(github.ref_name, '-pre.') && 'pre' || 'prod' }}
+      cancel-in-progress: false
+
+    env:
+      PODMAN_COMPOSE_PROVIDER: podman-compose
+      DEPLOY_DIR: /srv/apps/${{ contains(github.ref_name, '-pre.') && 'pre' || 'pro' }}/cofradia/web
+      COFRADIA_ENV: ${{ contains(github.ref_name, '-pre.') && 'pre' || 'pro' }}
+      COFRADIA_WEB_VERSION: ${{ needs.build.outputs.version }}
+      COFRADIA_WEB_IMAGE: ${{ needs.build.outputs.image }}
+      COFRADIA_DOCKER_NETWORK: ${{ vars.COFRADIA_DOCKER_NETWORK }}
+      BASIC_AUTH_USER: ${{ vars.BASIC_AUTH_USER }}
+      BASIC_AUTH_PASSWORD: ${{ secrets.BASIC_AUTH_PASSWORD }}
+
+    steps:
+      - name: Checkout deploy files
+        uses: actions/checkout@v4
+
+      - name: Check Podman runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          podman info >/dev/null
+          command -v podman-compose >/dev/null
+          podman compose version
+
+      - name: Write deploy files
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for name in COFRADIA_DOCKER_NETWORK COFRADIA_WEB_VERSION COFRADIA_WEB_IMAGE; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required deployment variable: $name"
+              exit 1
+            fi
+          done
+
+          # La versión debe ser explícita (nunca latest ni vacía).
+          if [ "$COFRADIA_WEB_VERSION" = "latest" ]; then
+            echo "::error::COFRADIA_WEB_VERSION no puede ser 'latest'"
+            exit 1
+          fi
+
+          # El acceso del cliente es simulado: con usuario sin contraseña (o al revés) nginx no pediría nada.
+          if [ -n "${BASIC_AUTH_USER:-}" ] && [ -z "${BASIC_AUTH_PASSWORD:-}" ]; then
+            echo "::error::BASIC_AUTH_USER está definido pero falta el secreto BASIC_AUTH_PASSWORD"
+            exit 1
+          fi
+
+          mkdir -p "$DEPLOY_DIR"
+          install -m 644 deploy/web/docker-compose.prod.yml "$DEPLOY_DIR/docker-compose.yml"
+
+          emit() {
+            case "$2" in *"'"*|*$'\n'*) echo "::error::El valor de $1 contiene comillas simples o saltos de línea"; exit 1;; esac
+            printf "%s='%s'\n" "$1" "$2"
+          }
+
+          # El .env contiene secretos: solo legible por el usuario del runner.
+          umask 077
+          {
+            emit COFRADIA_ENV "$COFRADIA_ENV"
+            emit COFRADIA_WEB_VERSION "$COFRADIA_WEB_VERSION"
+            emit COFRADIA_WEB_IMAGE "$COFRADIA_WEB_IMAGE"
+            emit COFRADIA_DOCKER_NETWORK "$COFRADIA_DOCKER_NETWORK"
+            emit BASIC_AUTH_USER "${BASIC_AUTH_USER:-}"
+            emit BASIC_AUTH_PASSWORD "${BASIC_AUTH_PASSWORD:-}"
+          } > "$DEPLOY_DIR/.env"
+
+      - name: Pull and restart web
+        shell: bash
+        env:
+          # Credenciales de ghcr solo para este job, en un directorio temporal.
+          REGISTRY_AUTH_FILE: ${{ runner.temp }}/cofradia-auth-web-${{ github.run_id }}-${{ github.run_attempt }}.json
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          trap 'podman logout ghcr.io >/dev/null 2>&1 || true; rm -f "$REGISTRY_AUTH_FILE"' EXIT
+
+          umask 077
+          echo "$GHCR_TOKEN" | podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+          cd "$DEPLOY_DIR"
+          container="cofradia-${COFRADIA_ENV}-web"
+          expected="${COFRADIA_WEB_IMAGE}:${COFRADIA_WEB_VERSION}"
+
+          podman network inspect "$COFRADIA_DOCKER_NETWORK" >/dev/null
+          podman compose --env-file .env config >/dev/null
+          podman pull "$expected"
+
+          # Un contenedor con este nombre ajeno al proyecto compose provoca un
+          # conflicto de nombre en `up -d`: se elimina antes si existe.
+          if podman container exists "$container"; then
+            podman rm -f "$container"
+          fi
+
+          podman compose --env-file .env up -d --force-recreate web
+          podman compose --env-file .env ps
+
+          running="$(podman inspect -f '{{.State.Running}}' "$container")"
+          if [ "$running" != "true" ]; then
+            echo "::error::Container $container is not running after deploy."
+            podman logs "$container" --tail 100 || true
+            exit 1
+          fi
+
+          actual="$(podman inspect -f '{{.ImageName}}' "$container")"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::Container $container is using image '$actual', expected '$expected'."
+            exit 1
+          fi
+
+      - name: Show web logs
+        shell: bash
+        run: |
+          podman logs "cofradia-${COFRADIA_ENV}-web" --tail 100

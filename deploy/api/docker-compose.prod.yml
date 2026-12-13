@@ -1,0 +1,34 @@
+name: cofradia-${COFRADIA_ENV}-api
+
+services:
+  api:
+    image: ${COFRADIA_API_IMAGE:?falta COFRADIA_API_IMAGE}:${COFRADIA_API_VERSION:?falta COFRADIA_API_VERSION (no se admite latest)}
+    container_name: cofradia-${COFRADIA_ENV}-api
+    labels:
+      cofradia.environment: ${COFRADIA_ENV}
+      cofradia.service: api
+    environment:
+      # La base de datos es la MySQL compartida del servidor; Flyway aplica las migraciones al arrancar la API
+      COFRADIA_DB_URL: jdbc:mysql://${DB_HOST}:${DB_PORT:-3306}/${DB_NAME:-cofradia}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Europe/Madrid&characterEncoding=utf8
+      COFRADIA_DB_USERNAME: ${DB_USER}
+      COFRADIA_DB_PASSWORD: ${DB_PASSWORD}
+      COFRADIA_CORS_ORIGINS: ${CORS_ORIGINS}
+      COFRADIA_MEDIA_DIR: /data/media
+    volumes:
+      # Audio, imágenes y vídeos subidos: deben sobrevivir a cada despliegue
+      - media:/data/media
+    # La JVM usa el 75 % de este límite; sin él se dimensionaría según la RAM de todo el servidor
+    mem_limit: 768m
+    networks:
+      - cofradia
+    # podman-restart.service solo levanta tras un reinicio los contenedores con restart=always
+    restart: always
+
+volumes:
+  media:
+    name: cofradia-${COFRADIA_ENV}-media
+
+networks:
+  cofradia:
+    name: ${COFRADIA_DOCKER_NETWORK}
+    external: true
