@@ -56,7 +56,7 @@
   }
 
   /* Campos con tamaños y espaciados coherentes en todos los formularios. */
-  :is(.section, .part-modal, .filters, .player, .clone-row)
+  :is(.section, .part-modal, .filters, .player, .clone-row, .admin-dialog)
     :where(input:not([type='checkbox']):not([type='file']), select, textarea) {
     @include controls.field;
   }

@@ -73,6 +73,7 @@ class AuthIntegrationTest {
                 .andExpect(jsonPath("$.role").value("ADMIN"));
         mvc.perform(get("/api/v1/songs").session(session)).andExpect(status().isOk());
         mvc.perform(get("/api/v1/users").session(session)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/version").session(session)).andExpect(jsonPath("$.version").value("dev"));
 
         mvc.perform(post("/api/v1/auth/logout").session(session).with(csrf())).andExpect(status().isNoContent());
         mvc.perform(get("/api/v1/auth/me").session(session)).andExpect(status().isUnauthorized());
@@ -114,6 +115,9 @@ class AuthIntegrationTest {
         mvc.perform(post("/api/v1/songs").session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{}")).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/users").session(session)).andExpect(status().isForbidden());
+        // Los datos de socios, material y préstamos son personales: un socio no puede ni leerlos.
+        mvc.perform(get("/api/v1/socios").session(session)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/prestamos").session(session)).andExpect(status().isForbidden());
 
         // Cambiar su propia contraseña sí puede, y la nueva debe cumplir la longitud mínima.
         mvc.perform(put("/api/v1/auth/password").session(session).with(csrf()).contentType(MediaType.APPLICATION_JSON)

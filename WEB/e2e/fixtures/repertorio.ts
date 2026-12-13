@@ -81,6 +81,8 @@ export async function mockRepertorio(page: Page, options: MockOptions = {}) {
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
     const method = route.request().method();
+    if (url.pathname.endsWith('/api/v1/version'))
+      return route.fulfill({ json: { version: '0.2.0' } });
     if (url.pathname.endsWith('/auth/me')) {
       return user ? route.fulfill({ json: user }) : route.fulfill({ status: 401, body: '' });
     }

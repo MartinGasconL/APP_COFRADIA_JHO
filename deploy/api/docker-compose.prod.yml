@@ -8,6 +8,7 @@ services:
       cofradia.environment: ${COFRADIA_ENV}
       cofradia.service: api
     environment:
+      COFRADIA_VERSION: ${COFRADIA_API_VERSION}
       # La base de datos es la MySQL compartida del servidor; Flyway aplica las migraciones al arrancar la API
       COFRADIA_DB_URL: jdbc:mysql://${DB_HOST}:${DB_PORT:-3306}/${DB_NAME:-cofradia}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Europe/Madrid&characterEncoding=utf8
       COFRADIA_DB_USERNAME: ${DB_USER}

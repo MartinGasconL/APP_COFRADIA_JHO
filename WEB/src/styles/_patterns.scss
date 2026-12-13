@@ -19,3 +19,426 @@
 .outline {
   @include controls.secondary;
 }
+
+.stat-card {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  padding: 20px;
+  display: grid;
+  gap: 8px;
+}
+.stat-card > span {
+  font-size: 12px;
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+.stat-card > strong {
+  font-size: 32px;
+}
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 4px 10px;
+  color: var(--status-neutral);
+  font-size: 13px;
+  font-weight: 700;
+  margin: 3px;
+  background: var(--surface-solid);
+}
+.status-pill:is(
+  [data-state='activo'],
+  [data-state='disponible'],
+  [data-state='devuelto'],
+  [data-state='pagada']
+) {
+  color: var(--status-success);
+}
+.status-pill:is([data-state='reservado'], [data-state='en curso'], [data-state='prestado']) {
+  color: var(--status-warning);
+}
+.status-pill:is([data-state='dañado'], [data-state='pendiente']) {
+  color: var(--status-danger);
+}
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-yellow);
+  color: var(--color-brand-dark);
+  margin-right: 10px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.attachment-chip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-solid);
+  overflow-wrap: anywhere;
+}
+.admin-workspace {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+  color: var(--color-text);
+}
+.admin-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.admin-heading h1 {
+  font-size: clamp(28px, 4vw, 40px);
+  margin: 6px 0;
+}
+.admin-heading a:not(.primary-btn) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-brand);
+}
+.admin-heading p {
+  margin: 8px 0;
+}
+.admin-workspace .eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 12px;
+  font-weight: 700;
+}
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.admin-panel {
+  padding: clamp(16px, 3vw, 28px);
+  min-width: 0;
+}
+.admin-panel h2 {
+  font-size: 21px;
+}
+.admin-filters,
+.admin-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  align-items: end;
+  gap: 16px;
+}
+.admin-search {
+  grid-column: 1 / -1;
+}
+.admin-workspace label {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  min-width: 0;
+}
+.admin-workspace :is(input:not([type='checkbox']), select, textarea) {
+  @include controls.field;
+  min-width: 0;
+  font-size: 16px;
+}
+.admin-workspace textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+.admin-workspace .admin-check {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  gap: 10px;
+}
+.admin-check input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--color-brand);
+}
+.admin-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-top: 24px;
+}
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.admin-table :is(th, td) {
+  padding: 14px 10px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.admin-table th {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+}
+.admin-table td a:not(.outline):not(.icon-action) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-brand);
+  font-weight: 700;
+}
+.admin-form {
+  display: grid;
+  gap: 24px;
+}
+.admin-line {
+  min-width: 0;
+  margin: 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-soft);
+  display: grid;
+  gap: 12px;
+}
+.admin-line legend {
+  font-weight: 700;
+}
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.admin-error {
+  color: var(--status-danger);
+  padding: 16px;
+  background: var(--surface-solid);
+  border-radius: var(--radius-control);
+  border: 1px solid currentColor;
+}
+.admin-catalog {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.admin-catalog-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+}
+.admin-catalog-item span {
+  flex: 1 1 180px;
+}
+.admin-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+}
+.admin-camera {
+  padding: 12px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+@media (max-width: 600px) {
+  .admin-stats {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .stat-card {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: 14px;
+  }
+  .admin-table thead {
+    display: none;
+  }
+  .admin-table tr {
+    display: grid;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .admin-table td {
+    display: block;
+    border: 0;
+    padding: 5px 0;
+  }
+  .admin-table-wrap {
+    overflow-x: visible;
+  }
+  .attachment-chip {
+    flex-wrap: wrap;
+  }
+}
+
+// Acciones de fila con icono (editar, borrar): compactas y con nombre accesible.
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.icon-action {
+  // Misma forma que los botones redondos de la barra superior (.icon-btn).
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  background: #fffdf899;
+  color: var(--color-brand);
+  box-shadow: 0 2px 8px #4a0a0a0d;
+  cursor: pointer;
+  text-decoration: none;
+}
+.icon-action svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-action:hover {
+  background: var(--surface-solid);
+  border-color: var(--tint-border);
+}
+.icon-action.danger:hover {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+.icon-action:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+// Historial de inventario
+.inv-timeline {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.inv-event {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+  padding: 14px 4px;
+  border-top: 1px solid var(--border);
+}
+.inv-event:first-child {
+  border-top: 0;
+}
+.inv-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--tint);
+  color: var(--color-brand);
+}
+.inv-icon svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.inv-event[data-tipo='COMPRA'] .inv-icon,
+.inv-event[data-tipo='DONACION'] .inv-icon {
+  background: #ecfdf3;
+  color: #166534;
+}
+.inv-event[data-tipo='VENTA'] .inv-icon {
+  background: #fff8dc;
+  color: #92400e;
+}
+.inv-event[data-tipo='BAJA'] .inv-icon {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+.inv-event p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.inv-event .inv-main {
+  font-weight: 600;
+}
+.inv-event .inv-meta {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.inv-event .inv-note {
+  margin-top: 6px;
+  font-size: 13px;
+}
+.inv-amount {
+  align-self: center;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.inv-amount.out {
+  color: #92400e;
+}
+.inv-amount.in {
+  color: #166534;
+}
+@media (max-width: 560px) {
+  .inv-event {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+  .inv-event .inv-side {
+    grid-column: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+// Ventana modal de formularios cortos (alta y edición de artículos).
+.admin-dialog {
+  @include surfaces.dialog;
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 24px;
+  color: var(--ink);
+  overflow: auto;
+}
+.admin-dialog::backdrop {
+  background: rgb(41 33 38 / 45%);
+  backdrop-filter: blur(2px);
+}
+.admin-dialog h2 {
+  margin: 0 0 18px;
+  font-size: 20px;
+}
+.admin-dialog .admin-fields {
+  grid-template-columns: 1fr;
+}
+.admin-dialog .admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}

@@ -1,0 +1,183 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { environment } from '../environments/environment';
+
+export interface Asignacion {
+  temporada: number;
+  instrumento: string;
+  desfase: string | null;
+}
+export interface CatalogoOpcion {
+  id: number;
+  categoria: string;
+  nombre: string;
+  permiteDesfase: boolean;
+}
+export interface Socio {
+  numeroSocio: number;
+  nombre: string;
+  apellidos: string;
+  email: string;
+  direccion: string;
+  tipoSocio: string | null;
+  estado: string;
+  fechaAlta: string;
+  notas: string;
+  fechaFirma: string | null;
+  asignaciones: Asignacion[];
+}
+export type GrupoEdad = 'Adulto' | 'Infantil' | 'Cadete';
+export type EstadoArticulo = 'nuevo' | 'bueno' | 'regular' | 'dañado' | 'baja';
+export const GRUPOS: GrupoEdad[] = ['Adulto', 'Infantil', 'Cadete'];
+export const ESTADOS_ARTICULO: EstadoArticulo[] = ['nuevo', 'bueno', 'regular', 'dañado', 'baja'];
+export interface Articulo {
+  id: number;
+  nombre: string;
+  prefijo: string;
+  requiereFianza: boolean;
+  grupoEdad: GrupoEdad | null;
+  estado: EstadoArticulo;
+  /** true: cada unidad lleva su código (TA1…); false: se lleva por cantidad. */
+  conCodigo: boolean;
+}
+export interface Material {
+  id: number;
+  identificador: string;
+  articuloId: number;
+  grupoEdad: string;
+  talla: string;
+  estado: string;
+  ubicacion: string;
+  notas: string;
+  prestado: boolean;
+}
+export interface Linea {
+  materialId: number;
+  fechaPrestamo: string | null;
+  fechaDevolucion: string | null;
+}
+export interface Prestamo {
+  id: number;
+  socioId: number;
+  socioNombre?: string;
+  fechaPrestamo: string | null;
+  estado: string;
+  fianzaImporte: number | null;
+  fianzaPagada: boolean;
+  fianzaDevuelta: boolean;
+  justificanteFirmado: boolean;
+  notas: string;
+  lineas: Linea[];
+}
+export interface Adjunto {
+  id: number;
+  nombre: string;
+  tipo: string;
+}
+export type TipoMovimiento = 'COMPRA' | 'DONACION' | 'VENTA' | 'BAJA';
+export type TipoEvento = TipoMovimiento | 'PRESTAMO' | 'DEVOLUCION' | 'ALTA' | 'CAMBIO';
+export interface ArticuloResumen {
+  id: number;
+  nombre: string;
+  prefijo: string;
+  requiereFianza: boolean;
+  conCodigo: boolean;
+  grupoEdad: GrupoEdad | null;
+  estado: EstadoArticulo;
+  existencias: number;
+  piezas: number;
+  piezasPrestadas: number;
+  ultimoMovimiento: string | null;
+}
+export interface EventoInventario {
+  fecha: string;
+  tipo: TipoEvento;
+  cantidad: number;
+  importeUnitario: number | null;
+  importeTotal: number | null;
+  contraparte: string | null;
+  pieza: string | null;
+  prestamoId: number | null;
+  notas: string | null;
+  movimientoId: number | null;
+  registradoPor: string | null;
+}
+export interface HistorialInventario {
+  articulo: ArticuloResumen;
+  totalCompras: number;
+  totalVentas: number;
+  eventos: EventoInventario[];
+}
+export interface HistorialUnidad {
+  unidad: Material;
+  articulo: string;
+  eventos: EventoInventario[];
+}
+export interface MovimientoNuevo {
+  tipo: TipoMovimiento;
+  fecha: string;
+  cantidad: number;
+  importeUnitario: number | null;
+  socioId: number | null;
+  contraparte: string | null;
+  notas: string | null;
+}
+export type Kind = 'socios' | 'materiales' | 'prestamos';
+export const paths: Record<Kind, string> = {
+  socios: '/administracion/socios',
+  materiales: '/administracion/material/inventario',
+  prestamos: '/administracion/material/prestamos',
+};
+export const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+@Injectable({ providedIn: 'root' })
+export class AdminService {
+  private http = inject(HttpClient);
+  readonly base = `${environment.apiBaseUrl}/api/v1`;
+  list<T>(kind: string) {
+    return this.http.get<T[]>(`${this.base}/${kind}`);
+  }
+  get<T>(kind: string, id: number) {
+    return this.http.get<T>(`${this.base}/${kind}/${id}`);
+  }
+  save<T>(kind: string, id: number | null, data: unknown) {
+    return id
+      ? this.http.put<T>(`${this.base}/${kind}/${id}`, data)
+      : this.http.post<T>(`${this.base}/${kind}`, data);
+  }
+  remove(kind: string, id: number) {
+    return this.http.delete<void>(`${this.base}/${kind}/${id}`);
+  }
+  inventario() {
+    return this.http.get<ArticuloResumen[]>(`${this.base}/inventario/articulos`);
+  }
+  historial(articuloId: number) {
+    return this.http.get<HistorialInventario>(`${this.base}/inventario/articulos/${articuloId}`);
+  }
+  unidad(id: number) {
+    return this.http.get<HistorialUnidad>(`${this.base}/inventario/unidades/${id}`);
+  }
+  registrarMovimiento(articuloId: number, data: MovimientoNuevo) {
+    return this.http.post<EventoInventario>(
+      `${this.base}/inventario/articulos/${articuloId}/movimientos`,
+      data,
+    );
+  }
+  borrarMovimiento(id: number) {
+    return this.http.delete<void>(`${this.base}/inventario/movimientos/${id}`);
+  }
+  config() {
+    return this.http.get<{ fianzaPorPieza: number }>(`${this.base}/administracion/config`);
+  }
+  attachments(kind: Kind, id: number) {
+    return this.http.get<Adjunto[]>(`${this.base}/${kind}/${id}/adjuntos`);
+  }
+  upload(kind: Kind, id: number, file: File) {
+    const data = new FormData();
+    data.append('file', file);
+    return this.http.post<Adjunto>(`${this.base}/${kind}/${id}/adjuntos`, data);
+  }
+}

@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -26,7 +26,6 @@ interface AppUser { id: number; username: string; role: Role; createdAt: string;
     </label>
     <label>Contraseña inicial
       <input name="password" type="text" [(ngModel)]="password" autocomplete="off" minlength="10" required>
-      <small>Mínimo 10 caracteres. Pásasela por un canal privado y pídele que la cambie en «Mi cuenta».</small>
     </label>
     <label>Rol
       <select name="role" [(ngModel)]="role">
@@ -36,7 +35,8 @@ interface AppUser { id: number; username: string; role: Role; createdAt: string;
     </label>
     <button class="primary-btn" [disabled]="busy()">Crear usuario</button>
   </form>
-  <p class="users-gen"><button type="button" class="link-btn" (click)="generate()">Generar una contraseña aleatoria</button></p>
+  <p class="users-gen"><small>Contraseña de mínimo 10 caracteres. Pásasela por un canal privado y pídele que la cambie en «Mi cuenta».</small>
+    <button type="button" class="link-btn" (click)="generate()">Generar una contraseña aleatoria</button></p>
 </section>
 
 @if (error()) { <p class="save-error" role="alert">{{ error() }}</p> }
@@ -59,7 +59,7 @@ interface AppUser { id: number; username: string; role: Role; createdAt: string;
           <button type="button" class="danger-link" (click)="remove(u)" [disabled]="busy()">Dar de baja</button>
           <button type="button" class="link-btn" (click)="confirmId.set(null)">No</button>
         } @else {
-          <button type="button" class="link-btn" (click)="resetPassword(u)" [disabled]="busy()">Nueva contraseña</button>
+          <button type="button" class="link-btn" (click)="openPassword(u)" [disabled]="busy()">Nueva contraseña</button>
           @if (u.username !== me()) {
             <button type="button" class="row-del" title="Dar de baja" [attr.aria-label]="'Dar de baja a ' + u.username" (click)="confirmId.set(u.id)">
               <svg viewBox="0 0 24 24" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
@@ -70,12 +70,35 @@ interface AppUser { id: number; username: string; role: Role; createdAt: string;
     </div>
   }
 </section>
+
+<dialog #pwDialog class="admin-dialog" aria-labelledby="pw-title" (close)="pwUser.set(null)">
+  @if (pwUser(); as u) {
+    <form class="pw-form" (ngSubmit)="savePassword(u)" #pf="ngForm">
+      <h2 id="pw-title">Nueva contraseña para {{ u.username }}</h2>
+      <label>Contraseña nueva
+        <input name="newPassword" type="text" [(ngModel)]="newPassword" autocomplete="off" minlength="10" required autofocus>
+      </label>
+      <p class="users-gen"><small>Mínimo 10 caracteres.</small>
+        <button type="button" class="link-btn" (click)="newPassword = random()">Generar una contraseña aleatoria</button></p>
+      @if (pwError()) { <p class="save-error" role="alert">{{ pwError() }}</p> }
+      <div class="pw-actions">
+        <button type="button" class="link-btn" (click)="pwDialog.close()">Cancelar</button>
+        <button class="primary-btn" [disabled]="pf.invalid || busy()">Guardar contraseña</button>
+      </div>
+    </form>
+  }
+</dialog>
   `,
   styles: [`
+    .pw-form { display: grid; gap: 14px; }
+    .pw-form h2 { margin: 0; font-size: 20px; }
+    .pw-form label { display: grid; gap: 7px; color: var(--muted); font-size: 13px; font-weight: 600; }
+    .pw-actions { display: flex; justify-content: flex-end; gap: 10px; }
     .users-new { margin-bottom: 20px; }
     .users-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px; align-items: end; }
     .users-form button { justify-self: start; }
-    .users-gen { margin: 12px 0 0; }
+    .users-gen { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 12px 0 0; }
+    .users-gen small { color: var(--muted); font-size: 12px; }
     .users-notice { padding: 12px 16px; border-radius: 12px; background: #fff8dc; font-size: 14px; overflow-wrap: anywhere; }
     .save-error { font-size: 14px; }
     .users-list > header, .users-row {
@@ -105,6 +128,10 @@ export class UsuariosAdmin implements OnInit {
   error = signal('');
   notice = signal('');
   confirmId = signal<number | null>(null);
+  pwUser = signal<AppUser | null>(null);
+  pwError = signal('');
+  newPassword = '';
+  @ViewChild('pwDialog') pwDialog?: ElementRef<HTMLDialogElement>;
   me = () => this.auth.user()?.username;
 
   username = '';
@@ -135,11 +162,27 @@ export class UsuariosAdmin implements OnInit {
     this.run(this.http.put<AppUser>(`${this.base}/${u.id}`, { role }), () => this.notice.set(`Rol de «${u.username}» actualizado.`));
   }
 
-  resetPassword(u: AppUser) {
-    const password = randomPassword();
-    this.run(this.http.put<AppUser>(`${this.base}/${u.id}`, { password }),
-      () => this.notice.set(`Nueva contraseña de «${u.username}»: ${password}`));
+  openPassword(u: AppUser) {
+    this.newPassword = '';
+    this.pwError.set('');
+    this.pwUser.set(u);
+    this.pwDialog?.nativeElement.showModal();
   }
+
+  savePassword(u: AppUser) {
+    this.busy.set(true);
+    this.pwError.set('');
+    this.http.put<AppUser>(`${this.base}/${u.id}`, { password: this.newPassword }).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.pwDialog?.nativeElement.close();
+        this.notice.set(`Contraseña de «${u.username}» cambiada.`);
+      },
+      error: (err) => { this.busy.set(false); this.pwError.set(apiErrorMessage(err, 'No se ha podido cambiar la contraseña.')); },
+    });
+  }
+
+  random() { return randomPassword(); }
 
   remove(u: AppUser) {
     this.run(this.http.delete<void>(`${this.base}/${u.id}`), () => {

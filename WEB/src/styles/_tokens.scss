@@ -52,3 +52,10 @@
   --radius: var(--radius-panel);
   --shadow: var(--shadow-soft);
 }
+
+:root {
+  --status-success: #4d6b2f;
+  --status-warning: #896515;
+  --status-danger: #b04421;
+  --status-neutral: #705246;
+}
