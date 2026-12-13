@@ -191,7 +191,7 @@ jobs:
           status="$(podman inspect -f '{{.State.Status}}' "$container")"
           if [ "$running" != "true" ] || [ "$status" != "running" ]; then
             echo "::error::Container $container no está estable tras el deploy (running=$running, status=$status)."
-            podman logs "$container" --tail 100 || true
+            podman logs --tail 100 "$container" || true
             exit 1
           fi
 
@@ -204,4 +204,4 @@ jobs:
       - name: Show API logs
         shell: bash
         run: |
-          podman logs "cofradia-${COFRADIA_ENV}-api" --tail 100
+          podman logs --tail 100 "cofradia-${COFRADIA_ENV}-api"

@@ -184,7 +184,7 @@ jobs:
           running="$(podman inspect -f '{{.State.Running}}' "$container")"
           if [ "$running" != "true" ]; then
             echo "::error::Container $container is not running after deploy."
-            podman logs "$container" --tail 100 || true
+            podman logs --tail 100 "$container" || true
             exit 1
           fi
 
@@ -197,4 +197,4 @@ jobs:
       - name: Show web logs
         shell: bash
         run: |
-          podman logs "cofradia-${COFRADIA_ENV}-web" --tail 100
+          podman logs --tail 100 "cofradia-${COFRADIA_ENV}-web"
