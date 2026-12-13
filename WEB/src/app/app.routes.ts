@@ -5,10 +5,10 @@ import { Repertorio } from './pages/repertorio';
 import { adminGuard, authGuard } from './core/auth.guard';
 
 export const routes: Routes = [
+  { path: '', pathMatch: 'full', title: 'Jesús en el Huerto de los Olivos · San Mateo de Gállego', loadComponent: () => import('./pages/landing').then(m => m.Landing) },
   { path: 'login', component: Login },
   {
     path: '', component: Shell, canActivate: [authGuard], children: [
-      { path: '', pathMatch: 'full', redirectTo: 'repertorio' },
       { path: 'repertorio', component: Repertorio },
       { path: 'repertorio/:id', loadComponent: () => import('./pages/cancion').then(m => m.Cancion) },
       { path: 'cuenta', loadComponent: () => import('./pages/cuenta').then(m => m.Cuenta) },
