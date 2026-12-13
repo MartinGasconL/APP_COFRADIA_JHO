@@ -83,7 +83,7 @@ Los workflows de [.github/workflows](.github/workflows) separan la barrera de ca
 | `docker-api.yml` | Etiqueta `api-vX.Y.Z` o `api-vX.Y.Z-pre.N` | Repite `ci-api`, publica la imagen en GHCR y la despliega con Podman Compose en un runner propio.                                                                       |
 | `docker-web.yml` | Etiqueta `web-vX.Y.Z` o `web-vX.Y.Z-pre.N` | Repite `ci-web`, publica la imagen nginx en GHCR y la despliega del mismo modo.                                                                                         |
 
-Las etiquetas con `-pre.` van al entorno `pre`; el resto, a `prod`. Cada entorno de GitHub define sus propias variables y secretos:
+Las etiquetas con `-pre.` van al entorno `pre`; el resto, a `prod`. Cada entorno tiene su propio servidor y su runner, que se distinguen por la etiqueta del runner: `pre` (servidor de casa) y `prod` (VPS). Cada entorno de GitHub define sus propias variables y secretos:
 
 - Variables: `COFRADIA_DOCKER_NETWORK`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `CORS_ORIGINS` y, opcionalmente, `BASIC_AUTH_USER`.
 - Secretos: `DB_PASSWORD` y, si se usa autenticación básica, `BASIC_AUTH_PASSWORD`.

@@ -80,7 +80,8 @@ jobs:
   deploy:
     name: Deploy API to ${{ contains(github.ref_name, '-pre.') && 'PRE' || 'PROD' }}
     needs: build
-    runs-on: [self-hosted, linux]
+    # Cada entorno tiene su propio runner: el de pre (servidor de casa) lleva la etiqueta "pre" y el de prod (VPS) "prod".
+    runs-on: ${{ contains(github.ref_name, '-pre.') && fromJSON('["self-hosted", "linux", "pre"]') || fromJSON('["self-hosted", "linux", "prod"]') }}
     environment: ${{ contains(github.ref_name, '-pre.') && 'pre' || 'prod' }}
     concurrency:
       group: deploy-api-${{ contains(github.ref_name, '-pre.') && 'pre' || 'prod' }}
