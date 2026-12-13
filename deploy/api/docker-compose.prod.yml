@@ -17,9 +17,12 @@ services:
     volumes:
       # Audio, imágenes y vídeos subidos: deben sobrevivir a cada despliegue
       - media:/data/media
+    # La JVM usa el 75 % de este límite; sin él se dimensionaría según la RAM de todo el servidor
+    mem_limit: 768m
     networks:
       - cofradia
-    restart: unless-stopped
+    # podman-restart.service solo levanta tras un reinicio los contenedores con restart=always
+    restart: always
 
 volumes:
   media:

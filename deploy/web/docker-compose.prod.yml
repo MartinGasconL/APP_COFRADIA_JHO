@@ -12,9 +12,11 @@ services:
       API_UPSTREAM: http://cofradia-${COFRADIA_ENV}-api:8080
       BASIC_AUTH_USER: ${BASIC_AUTH_USER:-}
       BASIC_AUTH_PASSWORD: ${BASIC_AUTH_PASSWORD:-}
+    mem_limit: 128m
     networks:
       - cofradia
-    restart: unless-stopped
+    # podman-restart.service solo levanta tras un reinicio los contenedores con restart=always
+    restart: always
 
 networks:
   cofradia:
