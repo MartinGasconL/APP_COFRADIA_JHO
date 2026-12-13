@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { map, tap, Observable } from 'rxjs';
+import { map, tap, throwError, Observable } from 'rxjs';
 import { environment } from '../environments/environment';
 
 export const TRACKS = ['tambor', 'bombo', 'bombo_desfase1', 'bombo_desfase2', 'completa'] as const;
@@ -139,6 +139,8 @@ export class DataService {
 
   /** Sube (o reemplaza) el audio de una pista. Acepta File o Blob (grabación del navegador). */
   uploadTrack(songId: number, track: Track, data: Blob, filename: string) {
+    const tooBig = checkUploadSize(data);
+    if (tooBig) return tooBig;
     const body = new FormData();
     body.append('file', data, filename);
     return this.http.post<ApiTrack>(`${this.base}/${songId}/tracks/${track.toUpperCase()}`, body);
@@ -146,6 +148,8 @@ export class DataService {
 
   /** Sube una imagen, vídeo o audio para incrustarlo en la información de la canción. Devuelve la URL a usar en el Markdown. */
   uploadInfoMedia(songId: number, file: File) {
+    const tooBig = checkUploadSize(file);
+    if (tooBig) return tooBig;
     const body = new FormData();
     body.append('file', file, file.name);
     return this.http.post<{ url: string; kind: 'image' | 'video' | 'audio'; name: string }>(`${this.base}/${songId}/info-media`, body);
@@ -236,4 +240,14 @@ export class DataService {
       ],
     };
   }
+}
+
+/** Tamaño máximo de subida. Cloudflare corta las peticiones de más de 100 MB; la API acepta hasta 95 MB. */
+export const MAX_UPLOAD_BYTES = 95 * 1024 * 1024;
+
+/** Error inmediato, con el mismo formato que los de la API, si el archivo supera el máximo. */
+function checkUploadSize(data: Blob) {
+  if (data.size <= MAX_UPLOAD_BYTES) return null;
+  const mb = (data.size / 1024 / 1024).toFixed(0);
+  return throwError(() => ({ status: 413, error: { detail: `El archivo ocupa ${mb} MB y el máximo es 95 MB. Comprímelo o recórtalo antes de subirlo.` } }));
 }

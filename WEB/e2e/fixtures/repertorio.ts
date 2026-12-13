@@ -70,10 +70,35 @@ function silentWav() {
   return wav;
 }
 
-export async function mockRepertorio(page: Page) {
-  await page.addInitScript(() => sessionStorage.setItem('cofradia.user', 'admin'));
+export interface MockOptions {
+  /** Usuario con sesión al cargar la página; null = sin sesión (la API responde 401). */
+  user?: { username: string; role: 'ADMIN' | 'SOCIO' } | null;
+}
+
+export async function mockRepertorio(page: Page, options: MockOptions = {}) {
+  let user =
+    options.user === undefined ? { username: 'admin', role: 'ADMIN' as const } : options.user;
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
+    const method = route.request().method();
+    if (url.pathname.endsWith('/auth/me')) {
+      return user ? route.fulfill({ json: user }) : route.fulfill({ status: 401, body: '' });
+    }
+    if (url.pathname.endsWith('/auth/login') && method === 'POST') {
+      const body = route.request().postDataJSON() as { username: string; password: string };
+      if (body.password !== 'contraseña-de-prueba') {
+        return route.fulfill({
+          status: 401,
+          json: { detail: 'Usuario o contraseña incorrectos.' },
+        });
+      }
+      user = { username: body.username.trim().toLowerCase(), role: 'ADMIN' };
+      return route.fulfill({ json: user });
+    }
+    if (url.pathname.endsWith('/auth/logout') && method === 'POST') {
+      user = null;
+      return route.fulfill({ status: 204, body: '' });
+    }
     if (url.pathname.endsWith('/audio')) {
       return route.fulfill({ contentType: 'audio/wav', body: silentWav() });
     }

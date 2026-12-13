@@ -6,8 +6,8 @@ server {
     # Contraseña opcional (la genera 30-basic-auth.sh si se definen BASIC_AUTH_USER y BASIC_AUTH_PASSWORD)
     include /etc/nginx/auth.conf;
 
-    # La API admite subidas de audio y vídeo de hasta 300 MB
-    client_max_body_size 300m;
+    # La API admite subidas de hasta 95 MB (Cloudflare corta las peticiones de más de 100 MB)
+    client_max_body_size 100m;
     gzip on;
     gzip_types text/css application/javascript application/json image/svg+xml;
 
