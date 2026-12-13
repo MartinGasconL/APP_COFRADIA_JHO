@@ -11,7 +11,7 @@ npm ci
 npm start -- --host 127.0.0.1 --port 4300 --ssl=false
 ```
 
-Abre http://localhost:4300. Las peticiones `/api` se redirigen a http://localhost:8080 usando `proxy.conf.json`. El acceso simulado es `admin / admin`; no protege la API.
+Abre http://localhost:4300. Las peticiones `/api` se redirigen a http://localhost:8080 usando `proxy.conf.json`. Entra con el usuario `admin` y la contraseña `admin-desarrollo` (la fija `API/docker-compose.yml` en local); la sesión la gestiona la API con una cookie.
 
 El servidor tiene HTTPS configurado por defecto en `angular.json`. La opción `--ssl=false` permite arrancar en localhost sin certificados. Para grabar desde un móvil en la LAN, consulta [certs/generate.sh](certs/generate.sh).
 

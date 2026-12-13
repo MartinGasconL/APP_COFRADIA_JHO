@@ -100,6 +100,8 @@ jobs:
       DB_USER: ${{ vars.DB_USER }}
       DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
       CORS_ORIGINS: ${{ vars.CORS_ORIGINS }}
+      # Contraseña inicial del usuario admin: solo se usa mientras conserve la temporal de la migración V1.
+      ADMIN_PASSWORD: ${{ secrets.ADMIN_INITIAL_PASSWORD }}
 
     steps:
       - name: Checkout deploy files
@@ -153,6 +155,7 @@ jobs:
             emit DB_USER "$DB_USER"
             emit DB_PASSWORD "$DB_PASSWORD"
             emit CORS_ORIGINS "$CORS_ORIGINS"
+            emit ADMIN_PASSWORD "${ADMIN_PASSWORD:-}"
           } > "$DEPLOY_DIR/.env"
 
       - name: Pull and restart API

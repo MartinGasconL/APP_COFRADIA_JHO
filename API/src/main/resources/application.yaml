@@ -14,11 +14,29 @@ spring:
     locations: classpath:db/migration
   servlet:
     multipart:
-      max-file-size: 300MB
-      max-request-size: 300MB
+      # Cloudflare (plan gratuito) corta las peticiones de más de 100 MB: el límite queda por debajo.
+      max-file-size: 95MB
+      max-request-size: 96MB
 server:
   port: ${PORT:8080}
+  tomcat:
+    # Lee entera una subida demasiado grande para poder responder 413 con el motivo, en lugar de cortar la conexión.
+    max-swallow-size: 110MB
+  servlet:
+    session:
+      # La sesión dura una semana; se pierde si la API se reinicia (están en memoria).
+      timeout: 7d
+      cookie:
+        name: COFRADIA_SESSION
+        http-only: true
+        # Solo por HTTPS. En desarrollo con http://localhost los navegadores la aceptan igualmente.
+        secure: ${COFRADIA_COOKIE_SECURE:true}
+        same-site: lax
+        max-age: 7d
 cofradia:
+  # Contraseña inicial del usuario admin. Solo se usa si su contraseña todavía es la temporal de la
+  # migración V1; después se ignora (se cambia desde la aplicación).
+  admin-initial-password: ${COFRADIA_ADMIN_PASSWORD:}
   media-dir: ${COFRADIA_MEDIA_DIR:media}
   # Binarios de FFmpeg. Si no están en el PATH, indica la ruta absoluta.
   # Sin FFmpeg la API sigue funcionando: acepta audio ya reproducible (mp3/wav/ogg/webm/m4a)

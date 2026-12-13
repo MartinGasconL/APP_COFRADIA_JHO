@@ -47,7 +47,7 @@ npm ci
 npm start -- --host 127.0.0.1 --port 4300 --ssl=false
 ```
 
-Abre **http://localhost:4300**. El acceso de demostración es **admin / admin**. La API escucha en el puerto 8080 y MySQL se expone localmente en el 3307. El repertorio puede estar vacío: crea una canción desde Administración y sube un audio propio para probarlo.
+Abre **http://localhost:4300**. Entra con **admin / admin-desarrollo** (contraseña inicial que fija `API/docker-compose.yml` solo en local; cámbiala en «Mi cuenta»). La API escucha en el puerto 8080 y MySQL se expone localmente en el 3307. El repertorio puede estar vacío: crea una canción desde Administración y sube un audio propio para probarlo.
 
 Para detener los contenedores conservando los datos, ejecuta `docker compose down` desde `API/`. Los datos y archivos se conservan en volúmenes de Docker.
 
@@ -86,13 +86,13 @@ Los workflows de [.github/workflows](.github/workflows) separan la barrera de ca
 Las etiquetas con `-pre.` van al entorno `pre`; el resto, a `prod`. Cada entorno tiene su propio servidor y su runner, que se distinguen por la etiqueta del runner: `pre` (servidor de casa) y `prod` (VPS). Cada entorno de GitHub define sus propias variables y secretos:
 
 - Variables: `COFRADIA_DOCKER_NETWORK`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `CORS_ORIGINS` y, opcionalmente, `BASIC_AUTH_USER`.
-- Secretos: `DB_PASSWORD` y, si se usa autenticación básica, `BASIC_AUTH_PASSWORD`.
+- Secretos: `DB_PASSWORD`, `ADMIN_INITIAL_PASSWORD` (contraseña inicial del usuario `admin`) y, si se usa autenticación básica, `BASIC_AUTH_PASSWORD`.
 
-Los ficheros de Compose de producción están en [deploy/](deploy). La API guarda los archivos subidos en el volumen `cofradia-<entorno>-media`, que se conserva entre despliegues. nginx sirve el cliente, reenvía `/api` a la API del mismo entorno y puede pedir usuario y contraseña mientras el acceso de la aplicación siga siendo simulado.
+Los ficheros de Compose de producción están en [deploy/](deploy). La API guarda los archivos subidos en el volumen `cofradia-<entorno>-media`, que se conserva entre despliegues. nginx sirve el cliente y reenvía `/api` a la API del mismo entorno. En producción la web se publica con Cloudflare Tunnel: el servidor no abre ningún puerto.
 
 ## Estado y límites
 
-Este repositorio es un proyecto en desarrollo y una muestra de portfolio. **El acceso admin/admin es una simulación en el cliente, no autenticación ni autorización de la API.** El modo local incluye credenciales de desarrollo. No debe exponerse como servicio público con datos reales sin implementar esos controles.
+Este repositorio es un proyecto en desarrollo y una muestra de portfolio. La API exige sesión: cookie `HttpOnly`/`Secure`/`SameSite=Lax`, protección CSRF, contraseñas con BCrypt, bloqueo temporal tras 5 intentos fallidos y dos roles (`ADMIN` gestiona; `SOCIO` solo consulta). La contraseña inicial del usuario `admin` se toma del secreto `ADMIN_INITIAL_PASSWORD` de cada entorno la primera vez que arranca; después se cambia desde la aplicación. Las subidas admiten hasta 95 MB.
 
 La batería automatizada usa Chromium y una API simulada. La persistencia real, la grabación física y Safari/iOS necesitan comprobaciones de integración independientes.
 

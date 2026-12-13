@@ -103,6 +103,12 @@ small {
   background: #fef2f2;
   font-size: 13px;
 }
+small.login-note {
+  display: block;
+  margin-top: 14px;
+  color: var(--ink);
+  background: #fff8dc;
+}
 em {
   display: block;
   margin-top: 26px;

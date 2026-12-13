@@ -13,6 +13,7 @@ services:
       COFRADIA_DB_USERNAME: ${DB_USER}
       COFRADIA_DB_PASSWORD: ${DB_PASSWORD}
       COFRADIA_CORS_ORIGINS: ${CORS_ORIGINS}
+      COFRADIA_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       COFRADIA_MEDIA_DIR: /data/media
     volumes:
       # Audio, imágenes y vídeos subidos: deben sobrevivir a cada despliegue

@@ -191,6 +191,43 @@ main {
   letter-spacing: 1px;
   color: var(--muted);
 }
+.account-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 220px;
+  min-height: 44px;
+  padding: 4px 14px 4px 4px;
+  border: 1px solid #fff;
+  border-radius: 999px;
+  background: #fffdf899;
+  color: var(--ink);
+  font-size: 13px;
+  text-decoration: none;
+  box-shadow: 0 2px 8px #4a0a0a05;
+}
+.account-link span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--color-brand);
+  color: #fff;
+  font-weight: 800;
+}
+.account-link b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-link:hover,
+.account-link.active {
+  background: var(--surface-solid);
+  border-color: var(--tint-border);
+}
 .icon-btn {
   display: grid;
   place-items: center;
@@ -296,8 +333,12 @@ article:focus {
   .topbar-caption {
     display: none;
   }
-  .icon-btn.user {
+  .account-link {
     margin-left: auto;
+    padding-right: 4px;
+  }
+  .account-link b {
+    display: none;
   }
   article {
     padding-bottom: 110px;

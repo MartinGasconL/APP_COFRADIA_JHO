@@ -194,16 +194,17 @@ test('cronograma sin solapamientos y edición móvil @interfaz', async ({ page }
 
 test('acceso en móvil y formulario de canción nueva @interfaz', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto('/login');
+  await mockRepertorio(page, { user: null });
+  await page.goto('/repertorio');
+  await expect(page).toHaveURL(/\/login/);
   await expect(page.getByRole('heading', { name: 'Repertorio' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('login-320.png') });
   await page.getByLabel('Usuario').fill('incorrecto');
   await page.getByLabel('Contraseña').fill('incorrecta');
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page.getByRole('alert')).toContainText('Usuario o contraseña incorrectos');
-  await mockRepertorio(page);
-  await page.getByLabel('Usuario').fill('admin');
-  await page.getByLabel('Contraseña').fill('admin');
+  await page.getByLabel('Usuario').fill(' Admin ');
+  await page.getByLabel('Contraseña').fill('contraseña-de-prueba');
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/\/repertorio$/);
   await page.goto('/administracion/canciones/nueva');

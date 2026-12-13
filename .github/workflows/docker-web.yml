@@ -127,7 +127,7 @@ jobs:
             exit 1
           fi
 
-          # El acceso del cliente es simulado: con usuario sin contraseña (o al revés) nginx no pediría nada.
+          # Contraseña opcional delante de toda la web: con usuario sin contraseña (o al revés) nginx no pediría nada.
           if [ -n "${BASIC_AUTH_USER:-}" ] && [ -z "${BASIC_AUTH_PASSWORD:-}" ]; then
             echo "::error::BASIC_AUTH_USER está definido pero falta el secreto BASIC_AUTH_PASSWORD"
             exit 1

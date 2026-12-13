@@ -22,6 +22,8 @@ public class CorsConfig implements WebMvcConfigurer {
                 .allowedOriginPatterns(origins)
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
+                // La sesión va en una cookie: el navegador solo la envía a otro origen si se permite.
+                .allowCredentials(true)
                 // El navegador necesita leer estas cabeceras para el streaming con Range.
                 .exposedHeaders("Content-Range", "Accept-Ranges", "Content-Length", "Content-Disposition")
                 .maxAge(3600);

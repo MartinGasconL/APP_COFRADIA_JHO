@@ -33,6 +33,9 @@ services:
       COFRADIA_DB_USERNAME: cofradia
       COFRADIA_DB_PASSWORD: cofradia
       COFRADIA_CORS_ORIGINS: http://localhost:4200,http://localhost:4300,https://localhost:4300
+      # Solo desarrollo: contraseña inicial del admin y cookie de sesión válida por http.
+      COFRADIA_ADMIN_PASSWORD: admin-desarrollo
+      COFRADIA_COOKIE_SECURE: "false"
     ports:
       - "8080:8080"
     volumes:
