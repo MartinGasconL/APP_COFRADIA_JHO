@@ -3,6 +3,7 @@ import { Login } from './pages/login';
 import { Shell } from './layout/shell';
 import { Repertorio } from './pages/repertorio';
 import { adminGuard, authGuard } from './core/auth.guard';
+import { temporadaActualGuard } from './core/temporada-ruta';
 
 export const routes: Routes = [
   { path: 'login', component: Login },
@@ -27,7 +28,7 @@ export const routes: Routes = [
       { path: 'administracion/temporadas', loadComponent: () => import('./pages/temporadas-historico').then(m => m.TemporadasHistorico), canActivate: [adminGuard] },
       { path: 'administracion/temporadas/nueva', loadComponent: () => import('./pages/temporada-form').then(m => m.TemporadaForm), canActivate: [adminGuard] },
       {
-        path: 'administracion/temporadas/:temporada', data: { embebido: true }, canActivate: [adminGuard],
+        path: 'administracion/temporadas/:temporada', data: { embebido: true }, canActivate: [adminGuard, temporadaActualGuard],
         loadComponent: () => import('./pages/temporada-detalle').then(m => m.TemporadaDetalle),
         children: [
           { path: '', pathMatch: 'full', redirectTo: 'prestamos' },

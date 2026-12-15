@@ -10,6 +10,7 @@ async function mockAdmin(page: Page) {
       { id: 1, nombre: 'Bombo', permiteDesfase: true },
       { id: 2, nombre: 'Tambor', permiteDesfase: false },
     ],
+    temporadas: [{ id: 1, anio: 2026, actual: true }],
     'catalogos/comercios': [],
     'catalogos/ubicaciones': [
       { id: 1, nombre: 'Rebeca' },
@@ -87,6 +88,7 @@ async function mockAdmin(page: Page) {
       {
         id: 1,
         socioId: 1,
+        temporadaId: 1,
         fechaPrestamo: null,
         estado: 'reservado',
         fianzaImporte: 20,
@@ -300,33 +302,6 @@ test('Inventario: unidades con código y artículos por cantidad en una tabla @i
   await expect(page.getByRole('dialog', { name: 'Escudo' })).toBeVisible();
 });
 
-test('Préstamos: reserva, fianza editable, entrega y devolución @interfaz', async ({ page }) => {
-  await page.goto('/administracion/material/prestamos/nuevo');
-  await page
-    .getByRole('combobox', { name: 'Socio', exact: true })
-    .selectOption({ label: 'Ana Pérez · #1' });
-  await page
-    .getByRole('combobox', { name: 'Material', exact: true })
-    .selectOption({ label: 'TA1 · Tambor · bueno' });
-  await expect(page.getByLabel('Importe de fianza (€)')).toHaveValue('20');
-  await page.getByLabel('Importe de fianza (€)').fill('15');
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(page).toHaveURL(/prestamos\/2$/);
-  await expect(page.locator('.status-pill')).toHaveText('reservado');
-  await page.getByLabel('Fecha de préstamo', { exact: true }).fill('2026-11-01');
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(page.getByRole('status')).toHaveText('Cambios guardados');
-  await expect(page.locator('.status-pill')).toHaveText('en curso');
-  await page.getByLabel('Fecha de devolución', { exact: true }).fill('2026-11-10');
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(page.getByRole('status')).toHaveText('Cambios guardados');
-  await expect(page.locator('.status-pill')).toHaveText('devuelto');
-  await expect(page.getByLabel('Importe de fianza (€)')).toHaveValue('15');
-  page.on('dialog', (d) => d.accept());
-  await page.getByRole('button', { name: 'Eliminar préstamo', exact: true }).click();
-  await expect(page).toHaveURL(/material\/prestamos$/);
-});
-
 test('Error del servidor se muestra y conserva el formulario @interfaz', async ({ page }) => {
   await page.goto('/administracion/material/prestamos/1');
   await page.route('**/api/v1/prestamos/1', (r) =>
@@ -337,10 +312,10 @@ test('Error del servidor se muestra y conserva el formulario @interfaz', async (
         })
       : r.fallback(),
   );
-  await page.getByLabel('Fecha de préstamo', { exact: true }).fill('2026-11-01');
+  await page.getByLabel('Notas', { exact: true }).fill('Se lleva dos palos');
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('ya está en otro préstamo');
-  await expect(page.getByLabel('Fecha de préstamo', { exact: true })).toHaveValue('2026-11-01');
+  await expect(page.getByLabel('Notas', { exact: true })).toHaveValue('Se lleva dos palos');
 });
 
 for (const width of [320, 390, 768, 1024, 1440]) {
@@ -590,6 +565,15 @@ test('Préstamos: filtros por año y socio, e iconos centrados @interfaz', async
   await page.getByRole('combobox', { name: /^Socio/ }).selectOption({ label: 'Bea Gil' });
   await expect(prestamo(1)).toHaveCount(0);
   await expect(prestamo(2)).toBeVisible();
+  // El buscador encuentra por el nombre de la persona
+  await page.getByRole('combobox', { name: /^Socio/ }).selectOption('');
+  await page.getByRole('searchbox').fill('bea gil');
+  await expect(prestamo(1)).toHaveCount(0);
+  await expect(prestamo(2)).toBeVisible();
+  // En el móvil la ficha empieza por quién lo tiene, con el número debajo
+  await page.setViewportSize({ width: 390, height: 844 });
+  const quien = (await page.locator('.lista-quien').boundingBox())!;
+  expect(quien.y).toBeLessThan((await prestamo(2).boundingBox())!.y);
   // El icono de editar (enlace) queda centrado como el de borrar (botón)
   const editar = page.getByRole('link', { name: 'Editar Préstamo #2' });
   const caja = (await editar.boundingBox())!;

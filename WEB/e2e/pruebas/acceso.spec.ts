@@ -10,6 +10,12 @@ test('un socio solo ve el repertorio y no entra en administración @interfaz', a
   await expect(nav.getByRole('link', { name: 'Canciones' })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Usuarios' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Mi cuenta: socio.prueba' })).toBeVisible();
+  // En el móvil, la barra inferior solo le ofrece el repertorio
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    page.getByRole('group', { name: 'Accesos principales' }).getByRole('link'),
+  ).toHaveText(['Repertorio']);
+  await page.setViewportSize({ width: 1440, height: 900 });
   // Pie del menú: la versión desplegada de la API, sin los textos anteriores
   await expect(page.locator('.sidebar-footer')).toHaveText('API v0.2.0');
   await expect(page.getByText('NUESTRO COMPÁS')).toHaveCount(0);

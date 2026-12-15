@@ -2,7 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, ActivatedRoute } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
-import { Temporada, TemporadaService } from '../temporada.service';
+import { Temporada, TemporadaService, fechaLarga } from '../temporada.service';
 import { AdminService, Articulo, Kind, Material, Prestamo, Socio, paths } from '../admin.service';
 
 @Component({
@@ -22,12 +22,24 @@ import { AdminService, Articulo, Kind, Material, Prestamo, Socio, paths } from '
           <p>{{ description }}</p>
         </div>
         <div class="heading-actions">
-          <a class="primary-btn" [routerLink]="path + '/nuevo'">{{ newLabel }}</a>
+          <a
+            class="primary-btn"
+            [routerLink]="path + '/nuevo'"
+            [queryParams]="
+              kind === 'prestamos' && temporada() ? { temporada: temporada()!.id } : {}
+            "
+            >{{ newLabel }}</a
+          >
         </div>
       </header>
     } @else {
       <div class="heading-actions embedded-actions">
-        <a class="primary-btn" [routerLink]="path + '/nuevo'">{{ newLabel }}</a>
+        <a
+          class="primary-btn"
+          [routerLink]="path + '/nuevo'"
+          [queryParams]="kind === 'prestamos' && temporada() ? { temporada: temporada()!.id } : {}"
+          >{{ newLabel }}</a
+        >
       </div>
     }
     @if (error()) {
@@ -109,7 +121,7 @@ import { AdminService, Articulo, Kind, Material, Prestamo, Socio, paths } from '
         <p role="status">Cargando…</p>
       } @else {
         <div class="admin-table-wrap">
-          <table class="admin-table">
+          <table class="admin-table" [class.lista-prestamos]="kind === 'prestamos'">
             <thead>
               <tr>
                 <th>
@@ -141,9 +153,18 @@ import { AdminService, Articulo, Kind, Material, Prestamo, Socio, paths } from '
                       {{ row.name }}</a
                     >
                   </td>
-                  <td>{{ row.detail }}</td>
+                  <td class="lista-detalle">
+                    @if (row.who) {
+                      <span class="lista-quien">{{ row.who }}</span>
+                      <span class="lista-sep"> · </span>
+                    }
+                    {{ row.detail }}
+                  </td>
                   <td>
                     <span class="status-pill" [attr.data-state]="row.state">{{ row.state }}</span>
+                    @if (row.refund) {
+                      <span class="status-pill" data-state="pendiente">Devolver fianza</span>
+                    }
                     @if (row.deposit) {
                       <span class="status-pill" data-state="pendiente">Fianza pendiente</span>
                     }
@@ -222,6 +243,25 @@ import { AdminService, Articulo, Kind, Material, Prestamo, Socio, paths } from '
         gap: 10px;
         align-items: center;
       }
+      @media (max-width: 600px) {
+        /* Préstamos: primero quién lo tiene; debajo, fecha, número y estado */
+        .lista-prestamos td.lista-detalle {
+          order: -1;
+          flex: 1 0 100%;
+        }
+        .lista-prestamos .lista-quien {
+          display: block;
+          font-size: 17px;
+          font-weight: 700;
+        }
+        .lista-prestamos .lista-sep {
+          display: none;
+        }
+        .lista-prestamos td:first-child:not([colspan]) {
+          flex: none;
+          font-size: 14px;
+        }
+      }
       .embedded-actions {
         justify-content: flex-end;
         margin-bottom: 16px;
@@ -263,12 +303,16 @@ export class AdminList {
     {
       id: number;
       name: string;
+      /** Quién tiene el préstamo (en el móvil es el título de la ficha). */
+      who?: string;
       detail: string;
       state: string;
       condition?: string;
       article?: number;
       group?: string;
       deposit?: boolean;
+      /** El material ha vuelto, pero la fianza sigue sin devolverse. */
+      refund?: boolean;
       year?: string;
       socio?: number;
     }[]
@@ -312,9 +356,7 @@ export class AdminList {
             this.kind === 'socios'
               ? (r as Socio).asignaciones?.some((a) => a.temporada === t.anio)
               : this.kind === 'prestamos'
-                ? !(r as Prestamo).fechaPrestamo ||
-                  ((r as Prestamo).fechaPrestamo! >= t.fechaInicio &&
-                    (r as Prestamo).fechaPrestamo! <= t.fechaFin)
+                ? (r as Prestamo).temporadaId === t.id
                 : true,
           );
         }
@@ -327,7 +369,7 @@ export class AdminList {
               return {
                 id: s.numeroSocio,
                 name: `${s.nombre} ${s.apellidos || ''}`.trim(),
-                detail: `N.º ${s.numeroSocio} · ${s.tipoSocio || 'Sin tipo'} · ${s.fechaAlta}`,
+                detail: `N.º ${s.numeroSocio} · ${s.tipoSocio || 'Sin tipo'} · Alta ${fechaLarga(s.fechaAlta)}`,
                 state: s.estado,
               };
             }
@@ -352,9 +394,13 @@ export class AdminList {
             return {
               id: p.id,
               name: `Préstamo #${p.id}`,
-              detail: `${s ? s.nombre + ' ' + (s.apellidos || '') : (p.socioNombre || 'Socio #' + p.socioId) + ' (baja)'} · ${p.fechaPrestamo || 'Sin entregar'}`,
+              detail: p.fechaPrestamo ? fechaLarga(p.fechaPrestamo) : 'Sin entregar',
+              who: s
+                ? `${s.nombre} ${s.apellidos || ''}`.trim()
+                : (p.socioNombre || 'Socio #' + p.socioId) + ' (baja)',
               state: p.estado,
               deposit: !p.fianzaPagada && (p.fianzaImporte || 0) > 0,
+              refund: p.estado === 'devuelto' && p.fianzaPagada && !p.fianzaDevuelta,
               year: p.fechaPrestamo ? p.fechaPrestamo.slice(0, 4) : 'sin-entregar',
               socio: p.socioId,
             };
@@ -372,7 +418,7 @@ export class AdminList {
     const q = this.query.toLocaleLowerCase();
     return this.rows().filter(
       (r) =>
-        (r.name + ' ' + r.detail).toLocaleLowerCase().includes(q) &&
+        (r.name + ' ' + (r.who ?? '') + ' ' + r.detail).toLocaleLowerCase().includes(q) &&
         (!this.state || r.state === this.state || r.condition === this.state) &&
         (!this.article || r.article === Number(this.article)) &&
         (!this.group || r.group === this.group) &&

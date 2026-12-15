@@ -1,10 +1,19 @@
-import { Component, DestroyRef, HostListener, OnInit, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  HostListener,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { A11yModule } from '@angular/cdk/a11y';
 import { Router, NavigationEnd, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { DataService } from '../data.service';
+import { TemporadaService } from '../temporada.service';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../environments/environment';
 
@@ -171,30 +180,41 @@ import { environment } from '../../environments/environment';
         aria-label="Accesos principales"
         [class.dock-hidden]="navOpen()"
       >
-        <a routerLink="/repertorio" routerLinkActive="active" ariaCurrentWhenActive="page"
-          ><svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M9 18V5l11-2v13M9 8l11-2" />
-            <ellipse cx="6" cy="18" rx="3" ry="2" />
-            <ellipse cx="17" cy="16" rx="3" ry="2" /></svg
-          ><span>Repertorio</span></a
-        >
         @if (auth.isAdmin()) {
           <a
-            routerLink="/administracion/canciones"
-            routerLinkActive="active"
-            ariaCurrentWhenActive="page"
+            routerLink="/administracion/temporadas/actual"
+            [class.active]="enTemporadaActual()"
+            [attr.aria-current]="enTemporadaActual() ? 'page' : null"
             ><svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="4" y="3" width="16" height="18" rx="2" />
-              <path d="M8 8h8M8 12h8M8 16h5" /></svg
-            ><span>Canciones</span></a
+              <rect x="3" y="5" width="18" height="16" rx="2" />
+              <path d="M3 10h18M8 3v4M16 3v4" /></svg
+            ><span>Temporada actual</span></a
           >
           <a
-            routerLink="/administracion/estudio"
+            routerLink="/administracion/material/inventario"
             routerLinkActive="active"
             ariaCurrentWhenActive="page"
             ><svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 3v18M12 3v18M19 3v18M2 8h6M9 16h6M16 9h6" /></svg
-            ><span>Estudio</span></a
+              <path d="M3 7l9-4 9 4-9 4-9-4z" />
+              <path d="M3 7v10l9 4 9-4V7M12 11v10" /></svg
+            ><span>Inventario</span></a
+          >
+          <a
+            routerLink="/administracion/material/prestamos"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            ><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 7h11l-3-3M17 17H6l3 3" /></svg
+            ><span>Préstamos</span></a
+          >
+        } @else {
+          <!-- Un socio no entra en administración: conserva su acceso al repertorio -->
+          <a routerLink="/repertorio" routerLinkActive="active" ariaCurrentWhenActive="page"
+            ><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 18V5l11-2v13M9 8l11-2" />
+              <ellipse cx="6" cy="18" rx="3" ry="2" />
+              <ellipse cx="17" cy="16" rx="3" ry="2" /></svg
+            ><span>Repertorio</span></a
           >
         }
       </div>
@@ -209,7 +229,19 @@ export class Shell implements OnInit {
   private destroyRef = inject(DestroyRef);
   private http = inject(HttpClient);
 
+  private temporadas = inject(TemporadaService);
+
   navOpen = signal(false);
+  private url = signal(this.router.url);
+  /** En la barra inferior se marca solo la temporada en curso, no las antiguas. */
+  enTemporadaActual = computed(() => {
+    const id = this.temporadas.actualId();
+    return (
+      id !== null &&
+      this.url().split('/')[3] === String(id) &&
+      this.url().startsWith('/administracion/temporadas/')
+    );
+  });
   /** Versión desplegada de la API, en el pie del menú. */
   apiVersion = signal('');
 
@@ -224,7 +256,10 @@ export class Shell implements OnInit {
         filter((e) => e instanceof NavigationEnd),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(() => this.navOpen.set(false));
+      .subscribe(() => {
+        this.url.set(this.router.url);
+        this.navOpen.set(false);
+      });
   }
 
   @HostListener('document:keydown.escape')

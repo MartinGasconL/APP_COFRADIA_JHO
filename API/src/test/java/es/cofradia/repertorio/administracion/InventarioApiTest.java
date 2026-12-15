@@ -108,8 +108,12 @@ class InventarioApiTest {
         mvc.perform(put("/api/v1/materiales/" + id).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsBytes(Map.of("articuloId", tambor, "grupoEdad", "Adulto", "estado", "regular", "talla", "M"))))
                 .andExpect(status().isOk());
-        Map<String, Object> linea = new HashMap<>(Map.of("materialId", id, "fechaDevolucion", "2026-04-20"));
-        post("/api/v1/prestamos", Map.of("socioId", socio, "fechaPrestamo", "2026-04-01", "lineas", List.of(linea)));
+        long prestamo = post("/api/v1/prestamos", Map.of("socioId", socio, "lineas", List.of(Map.of("materialId", id)))).get("id").asLong();
+        for (var hito : List.of(Map.of("tipo", "ENTREGA", "fecha", "2026-04-01", "texto", "Bien"), Map.of("tipo", "DEVOLUCION", "fecha", "2026-04-20", "texto", "Bien"))) {
+            mvc.perform(multipart("/api/v1/prestamos/" + prestamo + "/hitos")
+                    .file(new org.springframework.mock.web.MockMultipartFile("datos", "", "application/json", json.writeValueAsBytes(hito)))
+                    .file(new org.springframework.mock.web.MockMultipartFile("fotos", "f.jpg", "image/jpeg", new byte[]{1, 2}))).andExpect(status().isCreated());
+        }
 
         JsonNode h = json.readTree(mvc.perform(get("/api/v1/inventario/unidades/" + id)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray());

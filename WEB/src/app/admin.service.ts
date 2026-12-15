@@ -60,6 +60,9 @@ export interface Prestamo {
   id: number;
   socioId: number;
   socioNombre?: string;
+  /** Temporada para la que se presta. */
+  temporadaId: number | null;
+  /** La de la primera entrega. */
   fechaPrestamo: string | null;
   estado: string;
   fianzaImporte: number | null;
@@ -68,6 +71,25 @@ export interface Prestamo {
   justificanteFirmado: boolean;
   notas: string;
   lineas: Linea[];
+}
+export type TipoHito = 'ENTREGA' | 'FIANZA_PAGADA' | 'DEVOLUCION' | 'FIANZA_DEVUELTA';
+/** Paso de un préstamo. fecha = null solo en los anteriores a este registro. */
+export interface Hito {
+  id: number;
+  tipo: TipoHito;
+  fecha: string | null;
+  texto: string | null;
+  importe: number | null;
+  registradoPor: string | null;
+  piezas: { id: number; identificador: string }[];
+  fotos: Adjunto[];
+}
+export interface HitoNuevo {
+  tipo: TipoHito;
+  fecha: string;
+  texto: string | null;
+  importe: number | null;
+  piezas: number[];
 }
 export interface Adjunto {
   id: number;
@@ -199,6 +221,19 @@ export class AdminService {
     const data = new FormData();
     data.append('file', file);
     return this.http.post<Adjunto>(`${this.base}/${kind}/${id}/adjuntos`, data);
+  }
+  hitos(prestamoId: number) {
+    return this.http.get<Hito[]>(`${this.base}/prestamos/${prestamoId}/hitos`);
+  }
+  /** Datos y fotos van juntos: o se guarda todo o nada. */
+  registrarHito(prestamoId: number, datos: HitoNuevo, fotos: File[]) {
+    const form = new FormData();
+    form.append('datos', new Blob([JSON.stringify(datos)], { type: 'application/json' }));
+    fotos.forEach((f) => form.append('fotos', f));
+    return this.http.post<Hito>(`${this.base}/prestamos/${prestamoId}/hitos`, form);
+  }
+  deshacerHito(prestamoId: number, hito: number) {
+    return this.http.delete<void>(`${this.base}/prestamos/${prestamoId}/hitos/${hito}`);
   }
   /** Fotos de un artículo del inventario (las comparten todas sus unidades). */
   fotos(articuloId: number) {

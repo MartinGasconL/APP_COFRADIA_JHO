@@ -119,6 +119,10 @@ public class TemporadaService {
         if (apuntes != null && apuntes > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "La temporada tiene gastos o abonos registrados y no se puede borrar.");
         }
+        Integer prestamos = db.queryForObject("SELECT COUNT(*) FROM prestamos WHERE temporada_id = ?", Integer.class, id);
+        if (prestamos != null && prestamos > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La temporada tiene préstamos registrados y no se puede borrar.");
+        }
         db.update("DELETE FROM temporadas WHERE id = ?", id);
     }
 

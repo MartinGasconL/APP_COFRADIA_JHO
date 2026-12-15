@@ -22,15 +22,16 @@ public class AdminService {
     private final es.cofradia.repertorio.media.MediaStorage storage;
     private final MaterialCambioRepository cambios;
     private final UbicacionCambioRepository ubicaciones;
+    private final HitoService hitos;
     public final BigDecimal fianzaPorPieza;
     /** Con método: el servicio es transaccional y desde fuera se accede a su proxy, cuyos campos valen null. */
     public BigDecimal getFianzaPorPieza() { return fianzaPorPieza; }
     public AdminService(SocioRepository socios, ArticuloRepository articulos, MaterialRepository materiales,
         PrestamoRepository prestamos, EntityManager em, AdjuntoRepository adjuntos, CatalogoService catalogos,
-        es.cofradia.repertorio.media.MediaStorage storage, MaterialCambioRepository cambios, UbicacionCambioRepository ubicaciones,
+        es.cofradia.repertorio.media.MediaStorage storage, MaterialCambioRepository cambios, UbicacionCambioRepository ubicaciones, HitoService hitos,
         @Value("${cofradia.fianza-por-pieza}") BigDecimal fianzaPorPieza) {
         this.socios=socios; this.articulos=articulos; this.materiales=materiales; this.prestamos=prestamos; this.em=em; this.fianzaPorPieza=fianzaPorPieza;
-        this.adjuntos=adjuntos; this.storage=storage; this.cambios=cambios; this.ubicaciones=ubicaciones;
+        this.adjuntos=adjuntos; this.storage=storage; this.cambios=cambios; this.ubicaciones=ubicaciones; this.hitos=hitos;
         this.catalogos=catalogos;
     }
     public List<Socio> socios() { var rows=socios.findByDeletedFalseOrderByNumeroSocio(); rows.forEach(s -> s.asignaciones.size()); return rows; }
@@ -121,23 +122,27 @@ public class AdminService {
         var lines=new ArrayList<Linea>(); BigDecimal total=BigDecimal.ZERO;
         for(var l:r.lineas()) {
             var m=locked.get(l.materialId());
-            var x=new Linea(); x.materialId=m.id; x.fechaPrestamo=l.fechaPrestamo()==null?r.fechaPrestamo():l.fechaPrestamo(); x.fechaDevolucion=l.fechaDevolucion();
-            if(x.fechaDevolucion!=null && (x.fechaPrestamo==null || x.fechaDevolucion.isBefore(x.fechaPrestamo))) throw new IllegalArgumentException("La devolución debe ser igual o posterior a la entrega");
-            boolean existente=p.lineas.stream().anyMatch(old -> old.materialId.equals(m.id));
-            if((!existente || x.fechaDevolucion==null) && ("dañado".equals(m.estado)||"baja".equals(m.estado))) throw conflict("La pieza "+m.identificador+" está "+m.estado+" y no se puede prestar");
-            if(x.fechaPrestamo!=null && x.fechaDevolucion==null && prestamos.activos(m.id,id==null?0L:id)>0) throw conflict("La pieza "+m.identificador+" ya está en otro préstamo en curso");
+            // Una pieza que ya estaba conserva sus fechas; una nueva queda reservada hasta registrar su entrega.
+            var x=p.lineas.stream().filter(old -> old.materialId.equals(m.id)).findFirst().orElse(null);
+            if(x==null) {
+                if("dañado".equals(m.estado)||"baja".equals(m.estado)) throw conflict("La pieza "+m.identificador+" está "+m.estado+" y no se puede prestar");
+                x=new Linea(); x.materialId=m.id;
+            }
             if(articulo(m.articuloId).requiereFianza) total=total.add(fianzaPorPieza);
             lines.add(x);
         }
-        p.socioId=r.socioId(); p.fechaPrestamo=r.fechaPrestamo();
+        for(var l:p.lineas) if(l.fechaPrestamo!=null && lines.stream().noneMatch(x -> x.materialId.equals(l.materialId)))
+            throw conflict("La pieza "+locked.get(l.materialId).identificador+" ya se ha entregado: deshaz antes su entrega para quitarla");
+        p.socioId=r.socioId(); p.temporadaId=r.temporadaId();
         // Conserva el importe desconocido de los datos importados al editarlos.
         p.fianzaImporte=r.fianzaImporte()==null && id==null?total:r.fianzaImporte();
-        p.fianzaPagada=r.fianzaPagada(); p.fianzaDevuelta=r.fianzaDevuelta(); p.justificanteFirmado=r.justificanteFirmado(); p.notas=r.notas();
+        p.justificanteFirmado=r.justificanteFirmado(); p.notas=r.notas();
         p.lineas.clear(); p.lineas.addAll(lines); return detalle(prestamos.saveAndFlush(p));
     }
     public void deletePrestamo(Long id) {
         var p=prestamos.lockById(id).orElseThrow(() -> missing("Préstamo"));
         p.lineas.stream().map(l -> l.materialId).sorted().distinct().forEach(materiales::lockById);
+        hitos.borrarTodos(id);
         var files=adjuntos.findByPrestamoId(id);
         adjuntos.deleteAll(files);
         prestamos.delete(p);

@@ -12,6 +12,8 @@ public class Adjunto {
     public Long articuloId;
     /** Justificante (foto o PDF) de un gasto o abono. */
     public Long apunteId;
+    /** Foto del estado del material en un hito de un préstamo. */
+    public Long hitoId;
     public String nombre;
     public String tipo;
     @com.fasterxml.jackson.annotation.JsonIgnore public String ruta;

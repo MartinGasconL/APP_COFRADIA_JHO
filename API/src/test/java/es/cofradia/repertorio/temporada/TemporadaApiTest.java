@@ -107,4 +107,17 @@ class TemporadaApiTest {
         return mvc.perform(put("/api/v1/temporadas/" + id + "/" + tipo).contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsBytes(Map.of("id", fila, "fecha", fecha, "marcada", marcada))));
     }
+
+    @Test
+    void elPrestamoEsDeUnaTemporadaYEstaNoSeBorra() throws Exception {
+        long id = json.readTree(guardar(null, List.of()).andReturn().getResponse().getContentAsByteArray()).get("id").asLong();
+        long articulo = db.queryForObject("SELECT MIN(id) FROM articulos", Long.class);
+        db.update("INSERT INTO materiales(identificador, articulo_id, grupo_edad) VALUES (?, ?, 'Adulto')", "P" + id + anio, articulo);
+        long pieza = db.queryForObject("SELECT MAX(id) FROM materiales", Long.class);
+        mvc.perform(post("/api/v1/prestamos").contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(
+                Map.of("socioId", socio, "temporadaId", id, "lineas", List.of(Map.of("materialId", pieza))))))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.temporadaId").value(id));
+        mvc.perform(delete("/api/v1/temporadas/" + id)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("La temporada tiene préstamos registrados y no se puede borrar."));
+    }
 }

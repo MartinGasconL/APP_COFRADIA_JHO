@@ -229,14 +229,15 @@
 }
 .admin-catalog-item {
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  gap: 8px;
   align-items: center;
   border-bottom: 1px solid var(--border);
   padding-bottom: 12px;
 }
 .admin-catalog-item span {
-  flex: 1 1 180px;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .admin-attachments {
   display: flex;
@@ -264,18 +265,54 @@
   .admin-table thead {
     display: none;
   }
-  .admin-table tr {
-    display: grid;
-    padding: 12px 0;
+  // Los filtros, de dos en dos; el buscador ocupa todo el ancho.
+  .admin-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .admin-filters > :is(.admin-search, .admin-check, label:has(input[type='search'])) {
+    grid-column: 1 / -1;
+  }
+  // Sin cabecera de columnas: cada fila es una ficha compacta. El título ocupa la primera línea, las
+  // acciones van a su derecha y los demás datos siguen en línea con su etiqueta (data-label).
+  .admin-table tbody tr {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 16px;
+    padding: 14px 98px 14px 0;
     border-bottom: 1px solid var(--border);
   }
+  .admin-table tbody tr:last-child {
+    border-bottom: 0;
+  }
   .admin-table td {
-    display: block;
+    padding: 0;
     border: 0;
-    padding: 5px 0;
+    font-size: 14px;
+  }
+  .admin-table td:first-child {
+    flex: 1 0 100%;
+    font-size: 17px;
+  }
+  .admin-table td:last-child:not([colspan]) {
+    position: absolute;
+    top: 14px;
+    right: 0;
+  }
+  .admin-table tr:has(td[colspan]) {
+    padding-right: 0;
+  }
+  .admin-table td[data-label]::before {
+    content: attr(data-label) ' ';
+    color: var(--color-text-muted);
   }
   .admin-table-wrap {
     overflow-x: visible;
+  }
+  .admin-table-wrap:first-child {
+    margin-top: 0;
   }
   .attachment-chip {
     flex-wrap: wrap;

@@ -1,5 +1,6 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { tap } from 'rxjs';
 import { environment } from '../environments/environment';
 
 export interface TemporadaResumen {
@@ -45,11 +46,16 @@ export class TemporadaService {
   private http = inject(HttpClient);
   private base = `${environment.apiBaseUrl}/api/v1/temporadas`;
 
+  /** Id de la temporada en curso, cuando ya se ha consultado. */
+  readonly actualId = signal<number | null>(null);
+
   lista() {
     return this.http.get<TemporadaResumen[]>(this.base);
   }
   detalle(id: number | 'actual') {
-    return this.http.get<Temporada>(`${this.base}/${id}`);
+    return this.http
+      .get<Temporada>(`${this.base}/${id}`)
+      .pipe(tap((t) => t.actual && this.actualId.set(t.id)));
   }
   guardar(id: number | null, body: TemporadaPeticion) {
     return id

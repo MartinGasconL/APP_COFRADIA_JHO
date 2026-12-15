@@ -7,17 +7,16 @@ test('navegación inferior móvil y transición a escritorio @interfaz', async (
   await page.goto('/repertorio');
   const dock = page.getByRole('group', { name: 'Accesos principales' });
   await expect(dock).toBeVisible();
-  await expect(dock.getByRole('link', { name: 'Repertorio' })).toHaveAttribute(
+  await expect(dock.getByRole('link')).toHaveText(['Temporada actual', 'Inventario', 'Préstamos']);
+  await dock.getByRole('link', { name: 'Inventario' }).click();
+  await expect(page).toHaveURL(/\/administracion\/material\/inventario$/);
+  await dock.getByRole('link', { name: 'Préstamos' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/administracion\/material\/prestamos$/);
+  await expect(dock.getByRole('link', { name: 'Préstamos' })).toHaveAttribute(
     'aria-current',
     'page',
   );
-  await dock.getByRole('link', { name: 'Canciones' }).click();
-  await expect(page).toHaveURL(/\/administracion\/canciones$/);
-  await expect(page.getByRole('heading', { name: 'Canciones', exact: true })).toBeVisible();
-  await dock.getByRole('link', { name: 'Estudio' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/administracion\/estudio$/);
-  await expect(dock.getByRole('link', { name: 'Estudio' })).toHaveAttribute('aria-current', 'page');
   await page.getByRole('button', { name: 'Abrir menú' }).click();
   await expect(dock).toBeHidden();
   await page.keyboard.press('Escape');

@@ -1505,32 +1505,28 @@
     .admin-list > header {
       display: none;
     }
+    // Título y descripción arriba; debajo, en una línea, uso, pulso, pistas y acciones.
     .admin-list > a {
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 12px;
-      padding: 18px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      padding: 14px 16px;
     }
     .admin-list > a:first-of-type {
       border-top: 0;
     }
     .admin-list > a > div {
-      grid-column: 1 / -1;
+      flex: 1 0 100%;
       align-items: start;
     }
-    .admin-list .usage-tags {
-      grid-column: 1 / -1;
-    }
-    .admin-list .tempo {
-      grid-column: 1;
+    .admin-list .usage-tags:empty {
+      display: none;
     }
     .admin-list .track-count {
-      grid-column: 1;
-      grid-row: 4;
       color: var(--muted);
     }
     .admin-list .row-end {
-      grid-column: 2;
-      grid-row: 3 / 5;
+      margin-left: auto;
     }
     .section,
     .notes-side,

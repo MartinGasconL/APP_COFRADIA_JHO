@@ -68,22 +68,43 @@ const CABECERA = new Intl.DateTimeFormat('es-ES', {
               <thead>
                 <tr>
                   <th scope="col" class="matrix-name">
-                    {{ tipo === 'asistencia' ? 'Socio' : 'Canción' }}
+                    <div class="matrix-row">
+                      <span>{{ tipo === 'asistencia' ? 'Socio' : 'Canción' }}</span>
+                      <span class="matrix-count">Total</span>
+                    </div>
                   </th>
                   @for (d of m.dias; track d) {
-                    <th scope="col">{{ cabecera(d) }}</th>
+                    <th scope="col">
+                      {{ cabecera(d) }}
+                      <b
+                        class="matrix-day"
+                        [title]="
+                          totalDia(d) +
+                          ' de ' +
+                          m.filas.length +
+                          (tipo === 'asistencia' ? ' socios' : ' canciones')
+                        "
+                        >{{ totalDia(d) }}</b
+                      >
+                    </th>
                   }
-                  <th scope="col" class="matrix-total">Total</th>
                 </tr>
               </thead>
               <tbody>
                 @for (f of m.filas; track f.id) {
                   <tr>
                     <th scope="row" class="matrix-name">
-                      {{ f.nombre }}
-                      @if (f.detalle) {
-                        <small>{{ f.detalle }}</small>
-                      }
+                      <div class="matrix-row">
+                        <span>{{ f.nombre }}</span>
+                        @if (f.detalle) {
+                          <small>{{ f.detalle }}</small>
+                        }
+                        <b
+                          class="matrix-count"
+                          [title]="totalFila(f.id) + ' de ' + m.dias.length + ' ensayos'"
+                          >{{ totalFila(f.id) }}/{{ m.dias.length }}</b
+                        >
+                      </div>
                     </th>
                     @for (d of m.dias; track d) {
                       <td>
@@ -95,19 +116,9 @@ const CABECERA = new Intl.DateTimeFormat('es-ES', {
                         />
                       </td>
                     }
-                    <td class="matrix-total">{{ totalFila(f.id) }}/{{ m.dias.length }}</td>
                   </tr>
                 }
               </tbody>
-              <tfoot>
-                <tr>
-                  <th scope="row" class="matrix-name">Total</th>
-                  @for (d of m.dias; track d) {
-                    <td class="matrix-total">{{ totalDia(d) }}</td>
-                  }
-                  <td></td>
-                </tr>
-              </tfoot>
             </table>
           </div>
         </section>
@@ -152,8 +163,8 @@ const CABECERA = new Intl.DateTimeFormat('es-ES', {
         position: sticky;
         left: 0;
         z-index: 1;
-        min-width: 200px;
-        max-width: 260px;
+        min-width: 230px;
+        max-width: 290px;
         background: #fffdf8;
         text-align: left;
         white-space: normal;
@@ -162,8 +173,24 @@ const CABECERA = new Intl.DateTimeFormat('es-ES', {
       .matrix thead .matrix-name {
         z-index: 3;
       }
+      /* Nombre a la izquierda y su recuento a la derecha, dentro de la columna fija */
+      .matrix-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        column-gap: 12px;
+      }
+      .matrix-count {
+        grid-row: 1 / span 2;
+        grid-column: 2;
+        color: var(--color-brand);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .matrix thead .matrix-count {
+        color: inherit;
+      }
       .matrix .matrix-name small {
-        display: block;
         color: var(--muted);
         font-weight: 400;
         font-size: 12px;
@@ -174,9 +201,39 @@ const CABECERA = new Intl.DateTimeFormat('es-ES', {
         accent-color: var(--color-brand);
         cursor: pointer;
       }
-      .matrix-total {
-        color: var(--muted);
-        font-weight: 700;
+      /* Total del día, bajo la fecha y siempre a la vista */
+      .matrix-day {
+        display: block;
+        margin-top: 2px;
+        color: var(--color-brand);
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+      }
+      /* En el móvil, nombre estrecho y día en dos líneas: caben el doble de ensayos */
+      @media (max-width: 600px) {
+        .matrix th,
+        .matrix td {
+          padding: 8px 6px;
+        }
+        .matrix .matrix-name {
+          min-width: 134px;
+          max-width: 134px;
+          padding-left: 12px;
+          overflow-wrap: anywhere;
+        }
+        /* El recuento baja a la línea del instrumento para no ensanchar la columna */
+        .matrix tbody .matrix-row {
+          display: flex;
+          flex-wrap: wrap;
+          column-gap: 8px;
+        }
+        .matrix tbody .matrix-row > span {
+          flex: 1 0 100%;
+        }
+        .matrix thead th:not(.matrix-name) {
+          min-width: 42px;
+          white-space: normal;
+        }
       }
       .matrix tbody tr:hover td,
       .matrix tbody tr:hover th {

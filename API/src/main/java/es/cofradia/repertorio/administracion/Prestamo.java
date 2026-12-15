@@ -8,6 +8,9 @@ public class Prestamo {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) public Long id;
     public Long socioId;
     @Transient public String socioNombre;
+    /** Temporada para la que se presta el material. */
+    public Long temporadaId;
+    /** La de la primera entrega. Las fechas y la fianza se cambian registrando hitos (HitoService). */
     public LocalDate fechaPrestamo;
     public BigDecimal fianzaImporte;
     public boolean fianzaPagada;

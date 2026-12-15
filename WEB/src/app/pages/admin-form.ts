@@ -1,7 +1,9 @@
-import { Component, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, ViewChild, inject, signal } from '@angular/core';
+import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
+import { PrestamoHitos } from './prestamo-hitos';
+import { TemporadaResumen, TemporadaService, fechaLarga } from '../temporada.service';
 import {
   AdminService,
   Adjunto,
@@ -16,7 +18,7 @@ import {
 } from '../admin.service';
 
 @Component({
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, PrestamoHitos],
   template: ` <section class="admin-workspace">
     <header class="admin-heading">
       <div>
@@ -38,7 +40,23 @@ import {
     @if (loading()) {
       <p role="status">Cargando…</p>
     } @else {
-      <form class="glass-panel admin-panel admin-form" #form="ngForm" (ngSubmit)="save()">
+      @if (kind === 'prestamos') {
+        @if (id) {
+          <app-prestamo-hitos
+            #seguimiento
+            [prestamoId]="id"
+            [materiales]="materials()"
+            [bloqueado]="!!form.dirty || tocado"
+            (cambio)="prestamo = $event"
+          />
+        } @else {
+          <p class="glass-panel admin-panel">
+            Guarda el préstamo con sus piezas y después podrás registrar la entrega, la fianza y la
+            devolución, con su texto y sus fotos.
+          </p>
+        }
+      }
+      <form class="glass-panel admin-panel admin-form" #form="ngForm" (ngSubmit)="save(form)">
         @switch (kind) {
           @case ('socios') {
             @if (id) {
@@ -229,16 +247,14 @@ import {
                 </select></label
               >
               <label
-                >Fecha de préstamo<input
-                  name="fechaPrestamo"
-                  type="date"
-                  [(ngModel)]="prestamo.fechaPrestamo"
-              /></label>
+                >Temporada<select name="temporadaId" [(ngModel)]="prestamo.temporadaId" required>
+                  <option [ngValue]="null" disabled>Selecciona una temporada</option>
+                  @for (t of temporadas(); track t.id) {
+                    <option [ngValue]="t.id">{{ t.anio }}{{ t.actual ? ' (actual)' : '' }}</option>
+                  }
+                </select></label
+              >
             </div>
-            <p>
-              Sin fecha, las piezas quedan reservadas. Cada línea puede tener su propia fecha de
-              entrega.
-            </p>
             <h2>Piezas del préstamo</h2>
             @for (l of prestamo.lineas; track $index; let i = $index) {
               <fieldset class="admin-line">
@@ -249,6 +265,7 @@ import {
                       [name]="'material' + i"
                       [(ngModel)]="l.materialId"
                       (ngModelChange)="recalculate()"
+                      [disabled]="!!l.fechaPrestamo"
                       required
                     >
                       <option [ngValue]="0" disabled>Selecciona una pieza</option>
@@ -260,25 +277,18 @@ import {
                       }
                     </select></label
                   >
-                  <label
-                    >Fecha de entrega<input
-                      type="date"
-                      [name]="'entrega' + i"
-                      [(ngModel)]="l.fechaPrestamo"
-                  /></label>
-                  <label
-                    >Fecha de devolución<input
-                      type="date"
-                      [name]="'devolucion' + i"
-                      [(ngModel)]="l.fechaDevolucion"
-                      [min]="l.fechaPrestamo || prestamo.fechaPrestamo || ''"
-                  /></label>
                 </div>
-                <p>Si no indicas entrega, se usa la fecha del préstamo.</p>
+                @if (l.fechaPrestamo) {
+                  <p>
+                    Entregada el {{ fecha(l.fechaPrestamo)
+                    }}{{ l.fechaDevolucion ? ' y devuelta el ' + fecha(l.fechaDevolucion) : '' }}.
+                  </p>
+                }
                 <button
                   type="button"
                   class="outline"
-                  (click)="prestamo.lineas.splice(i, 1); recalculate()"
+                  (click)="prestamo.lineas.splice(i, 1); tocado = true; recalculate()"
+                  [disabled]="!!l.fechaPrestamo"
                 >
                   Quitar pieza {{ i + 1 }}
                 </button>
@@ -307,20 +317,6 @@ import {
               <label class="admin-check"
                 ><input
                   type="checkbox"
-                  name="fianzaPagada"
-                  [(ngModel)]="prestamo.fianzaPagada"
-                />Fianza pagada</label
-              >
-              <label class="admin-check"
-                ><input
-                  type="checkbox"
-                  name="fianzaDevuelta"
-                  [(ngModel)]="prestamo.fianzaDevuelta"
-                />Fianza devuelta</label
-              >
-              <label class="admin-check"
-                ><input
-                  type="checkbox"
                   name="justificante"
                   [(ngModel)]="prestamo.justificanteFirmado"
                 />Justificante firmado</label
@@ -345,7 +341,9 @@ import {
         <section class="glass-panel admin-panel">
           <h2>
             {{
-              kind === 'socios' ? 'Ficha de tratamiento de datos' : 'Fotos y justificante escaneado'
+              kind === 'socios'
+                ? 'Ficha de tratamiento de datos'
+                : 'Justificante escaneado y otros archivos'
             }}
           </h2>
           @if (!id) {
@@ -360,17 +358,6 @@ import {
                   (change)="upload($event)"
                   [disabled]="uploading()"
               /></label>
-              @if (kind === 'prestamos') {
-                <label class="admin-camera"
-                  >📷 Tomar foto de la entrega<input
-                    aria-label="Tomar foto"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    capture="environment"
-                    (change)="upload($event)"
-                    [disabled]="uploading()"
-                /></label>
-              }
             </div>
             @if (uploading()) {
               <p role="status">Subiendo archivo…</p>
@@ -421,6 +408,11 @@ export class AdminForm {
   manualDeposit = false;
   ready = false;
   originalMaterials: number[] = [];
+  temporadas = signal<TemporadaResumen[]>([]);
+  /** Piezas añadidas o quitadas sin guardar (no lo detecta el formulario). */
+  tocado = false;
+  @ViewChild('seguimiento') seguimiento?: PrestamoHitos;
+  fecha = fechaLarga;
   socio: Socio = {
     numeroSocio: 0,
     nombre: '',
@@ -448,6 +440,7 @@ export class AdminForm {
   prestamo: Prestamo = {
     id: 0,
     socioId: 0,
+    temporadaId: null,
     fechaPrestamo: null,
     estado: 'reservado',
     fianzaImporte: null,
@@ -458,6 +451,20 @@ export class AdminForm {
     lineas: [],
   };
   constructor() {
+    if (this.kind === 'prestamos')
+      inject(TemporadaService)
+        .lista()
+        .subscribe({
+          next: (t) => {
+            this.temporadas.set(t);
+            // Uno nuevo es de la temporada desde la que se abre o, si no, de la actual.
+            const pedida = Number(this.route.snapshot.queryParamMap.get('temporada'));
+            if (!this.id)
+              this.prestamo.temporadaId =
+                (t.find((x) => x.id === pedida) ?? t.find((x) => x.actual))?.id ?? null;
+          },
+          error: (e) => this.fail(e),
+        });
     forkJoin({
       articles: this.api.list<Articulo>('articulos'),
       materials: this.api.list<Material>('materiales'),
@@ -517,6 +524,7 @@ export class AdminForm {
   }
   addLine() {
     this.prestamo.lineas.push({ materialId: 0, fechaPrestamo: null, fechaDevolucion: null });
+    this.tocado = true;
   }
   hasSocio() {
     return this.socios().some((s) => s.numeroSocio === this.prestamo.socioId);
@@ -549,7 +557,7 @@ export class AdminForm {
     const lines = this.prestamo.lineas;
     return lines.length && lines.every((l) => l.fechaDevolucion)
       ? 'devuelto'
-      : lines.some((l) => (l.fechaPrestamo || this.prestamo.fechaPrestamo) && !l.fechaDevolucion)
+      : lines.some((l) => l.fechaPrestamo && !l.fechaDevolucion)
         ? 'en curso'
         : 'reservado';
   }
@@ -559,20 +567,16 @@ export class AdminForm {
       ? this.material.articuloId > 0
       : this.kind === 'prestamos'
         ? this.prestamo.socioId > 0 &&
+          !!this.prestamo.temporadaId &&
           this.prestamo.lineas.length > 0 &&
           this.prestamo.lineas.every((l) => l.materialId > 0)
         : true;
   }
-  save() {
+  save(form: NgForm) {
     this.error.set('');
     this.message.set('');
     this.saving.set(true);
     this.socio.fechaFirma = this.socio.fechaFirma || null;
-    this.prestamo.fechaPrestamo = this.prestamo.fechaPrestamo || null;
-    this.prestamo.lineas.forEach((l) => {
-      l.fechaPrestamo = l.fechaPrestamo || null;
-      l.fechaDevolucion = l.fechaDevolucion || null;
-    });
     const payload =
       this.kind === 'socios'
         ? this.socio
@@ -582,6 +586,7 @@ export class AdminForm {
     this.api.save<Socio | Material | Prestamo>(this.kind, this.id, payload).subscribe({
       next: (r) => {
         this.saving.set(false);
+        form.control.markAsPristine();
         this.message.set('Cambios guardados');
         const newId =
           this.kind === 'socios' ? (r as Socio).numeroSocio : (r as Material | Prestamo).id;
@@ -589,6 +594,8 @@ export class AdminForm {
           this.router.navigate([this.path, newId]);
         } else if (this.kind === 'prestamos') {
           this.prestamo = r as Prestamo;
+          this.tocado = false;
+          this.seguimiento?.cargar();
           this.originalMaterials = this.prestamo.lineas.map((l) => l.materialId);
         } else if (this.kind === 'materiales') this.material = r as Material;
       },

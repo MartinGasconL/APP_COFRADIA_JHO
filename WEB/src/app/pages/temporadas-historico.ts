@@ -45,9 +45,9 @@ import { TemporadaResumen, TemporadaService, fechaLarga } from '../temporada.ser
                       <span class="status-pill" data-state="en curso">actual</span>
                     }
                   </td>
-                  <td>{{ t.socios }}</td>
-                  <td>{{ fecha(t.fechaInicio) }}</td>
-                  <td>{{ fecha(t.fechaFin) }}</td>
+                  <td data-label="Socios">{{ t.socios }}</td>
+                  <td data-label="Del">{{ fecha(t.fechaInicio) }}</td>
+                  <td data-label="al">{{ fecha(t.fechaFin) }}</td>
                   <td (click)="$event.stopPropagation()">
                     <span class="row-actions">
                       @if (confirmar() === t.id) {
@@ -117,6 +117,15 @@ import { TemporadaResumen, TemporadaService, fechaLarga } from '../temporada.ser
       }
       .status-pill {
         margin-left: 8px;
+      }
+      /* En el móvil: los socios en una línea y las fechas seguidas en la siguiente («Del … al …») */
+      @media (max-width: 600px) {
+        .admin-table .row-link {
+          column-gap: 4px;
+        }
+        td[data-label='Socios'] {
+          flex: 1 0 100%;
+        }
       }
     `,
   ],

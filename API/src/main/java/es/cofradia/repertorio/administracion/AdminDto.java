@@ -15,9 +15,10 @@ public class AdminDto {
     public record MaterialRequest(@Size(max=50) String identificador, @NotNull Long articuloId,
         @NotNull @Pattern(regexp="Adulto|Infantil|Cadete") String grupoEdad, @Size(max=50) String talla,
         @Pattern(regexp="nuevo|bueno|regular|dañado|baja") String estado, @Size(max=255) String ubicacion, @Size(max=10000) String notas) {}
-    public record LineaRequest(@NotNull Long materialId, LocalDate fechaPrestamo, LocalDate fechaDevolucion) {}
-    public record PrestamoRequest(@NotNull Long socioId, LocalDate fechaPrestamo,
+    public record LineaRequest(@NotNull Long materialId) {}
+    /** Sin fechas ni estado de la fianza: eso se registra con los hitos (HitoService). */
+    public record PrestamoRequest(@NotNull Long socioId, Long temporadaId,
         @DecimalMin("0.00") @Digits(integer=8,fraction=2) BigDecimal fianzaImporte,
-        boolean fianzaPagada, boolean fianzaDevuelta, boolean justificanteFirmado, @Size(max=10000) String notas,
+        boolean justificanteFirmado, @Size(max=10000) String notas,
         @NotEmpty @Size(max=100) @Valid List<@NotNull LineaRequest> lineas) {}
 }

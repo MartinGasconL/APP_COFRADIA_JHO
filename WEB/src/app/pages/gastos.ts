@@ -96,16 +96,16 @@ const MAXIMO = 20 * 1024 * 1024;
             <tbody>
               @for (a of filtrados(); track a.id) {
                 <tr>
-                  <td class="gas-fecha">{{ fecha(a.fecha) }}</td>
-                  <td>
+                  <td class="gas-corto">{{ fecha(a.fecha) }}</td>
+                  <td class="gas-concepto">
                     <b>{{ a.titulo }}</b>
                     <small>{{ a.tipo === 'GASTO' ? 'A' : 'De' }} {{ nombre(a) }}</small>
                     @if (a.descripcion) {
                       <small class="gas-desc">{{ a.descripcion }}</small>
                     }
                   </td>
-                  <td>{{ nombrePago(a.formaPago) }}</td>
-                  <td>
+                  <td class="gas-corto">{{ nombrePago(a.formaPago) }}</td>
+                  <td [class.gas-vacio]="!a.adjuntos.length">
                     @for (f of a.adjuntos; track f.id) {
                       <a class="gas-file" [href]="api.ver(f)" target="_blank" rel="noopener">{{
                         f.nombre
@@ -435,7 +435,7 @@ const MAXIMO = 20 * 1024 * 1024;
       .gas-desc {
         white-space: pre-line;
       }
-      .gas-fecha {
+      .gas-corto {
         white-space: nowrap;
       }
       .gas-num {
@@ -575,8 +575,22 @@ const MAXIMO = 20 * 1024 * 1024;
         outline-offset: 2px;
       }
       @media (max-width: 600px) {
-        .gas-num {
-          text-align: left;
+        /* Concepto arriba; debajo, importe, fecha, pago y justificantes */
+        td.gas-concepto {
+          order: -2;
+          flex: 1 0 100%;
+          font-size: 16px;
+        }
+        td.gas-num {
+          order: -1;
+          font-size: 16px;
+        }
+        td.gas-corto:first-child {
+          flex: none;
+          font-size: 14px;
+        }
+        td.gas-vacio {
+          display: none;
         }
         .gas-dialog .admin-fields {
           grid-template-columns: 1fr;

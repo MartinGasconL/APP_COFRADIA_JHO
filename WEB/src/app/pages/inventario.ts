@@ -127,7 +127,7 @@ type Ventana =
             <tbody>
               @for (f of filtradas(); track f.tipo + f.id) {
                 <tr (click)="ver(f)">
-                  <td>
+                  <td [class.inv-sin-codigo]="!f.codigo">
                     @if (f.codigo) {
                       <button
                         type="button"
@@ -153,9 +153,11 @@ type Ventana =
                       </button>
                     }
                   </td>
-                  <td>{{ f.grupo || '—' }}</td>
-                  <td>{{ f.ubicacion || '—' }}</td>
-                  <td>
+                  <td data-label="Grupo" [class.inv-vacio]="!f.grupo">{{ f.grupo || '—' }}</td>
+                  <td data-label="Ubicación" [class.inv-vacio]="!f.ubicacion">
+                    {{ f.ubicacion || '—' }}
+                  </td>
+                  <td data-label="Existencias">
                     <strong>{{ f.existencias }}</strong>
                   </td>
                   <td>
@@ -316,6 +318,17 @@ type Ventana =
       }
       .inv-nocode {
         color: var(--muted);
+      }
+      @media (max-width: 600px) {
+        .inv-table td.inv-sin-codigo,
+        .inv-table td.inv-vacio {
+          display: none;
+        }
+        /* Sin código, el título de la ficha es el nombre del artículo */
+        .inv-table td.inv-sin-codigo + td {
+          flex: 1 0 100%;
+          font-size: 17px;
+        }
       }
       .inv-dialog {
         width: min(820px, calc(100vw - 32px));

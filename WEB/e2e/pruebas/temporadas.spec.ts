@@ -171,7 +171,14 @@ test('ensayos: matriz socio × día; marcar guarda la asistencia @interfaz', asy
   await jaime.check();
   await expect.poll(() => puestas.length).toBe(1);
   expect(puestas[0]).toEqual({ id: 11, fecha: '2026-09-12', marcada: true });
-  await expect(page.getByRole('row').filter({ hasText: 'Jaime Lorente' })).toContainText('1/2');
+  // El recuento va junto al nombre y cambia al marcar y desmarcar
+  const recuento = page.getByRole('rowheader', { name: /^Jaime Lorente/ }).locator('.matrix-count');
+  await expect(recuento).toHaveText('1/2');
+  // Y el total de cada día, bajo su fecha en la cabecera
+  await expect(page.locator('thead .matrix-day')).toHaveText(['1', '1']);
+  await jaime.uncheck();
+  await expect(recuento).toHaveText('0/2');
+  await expect(page.locator('thead .matrix-day')).toHaveText(['1', '0']);
 });
 
 test('pestaña socios: solo los asignados a ella @interfaz', async ({ page }) => {
@@ -206,4 +213,61 @@ test('pestaña socios: solo los asignados a ella @interfaz', async ({ page }) =>
   );
   await expect(page.getByRole('link', { name: 'Asignada 2027', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Solo 2026', exact: true })).toHaveCount(0);
+});
+
+test('listado de temporadas en el móvil: fichas compactas con etiquetas @interfaz', async ({
+  page,
+}) => {
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await mockTemporadas(page);
+    await page.goto('/administracion/temporadas');
+    const fila = page
+      .getByRole('row')
+      .filter({ has: page.getByRole('link', { name: '2026', exact: true }) });
+    await expect(fila).toBeVisible();
+    const etiquetas = await fila
+      .locator('td[data-label]')
+      .evaluateAll((c) =>
+        c.map((x) => getComputedStyle(x, '::before').content.replace(/"/g, '').trim()),
+      );
+    expect(etiquetas).toEqual(['Socios', 'Del', 'al']);
+    const caja = (await fila.boundingBox())!;
+    expect(caja.height).toBeLessThan(150);
+    // Nada se sale por los lados y los botones quedan a la altura del título
+    for (const celda of await fila.locator('td').all()) {
+      const c = (await celda.boundingBox())!;
+      expect(c.x).toBeGreaterThanOrEqual(caja.x - 1);
+      expect(c.x + c.width).toBeLessThanOrEqual(caja.x + caja.width + 1);
+    }
+    const editar = (await fila
+      .getByRole('link', { name: 'Editar la temporada 2026' })
+      .boundingBox())!;
+    expect(editar.y - caja.y).toBeLessThan(40);
+  }
+});
+
+test('barra inferior: «Temporada actual» abre la que está en curso, también desde otra @interfaz', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockTemporadas(page);
+  const enlace = page
+    .getByRole('group', { name: 'Accesos principales' })
+    .getByRole('link', { name: 'Temporada actual' });
+  // Desde una antigua: cambia de temporada de verdad, no solo la dirección
+  await page.goto('/administracion/temporadas/1/prestamos');
+  await expect(page.getByRole('heading', { name: /Temporada 2026/, level: 1 })).toBeVisible();
+  await expect(enlace).not.toHaveAttribute('aria-current');
+  await enlace.click();
+  await expect(page).toHaveURL(/\/temporadas\/2\/prestamos$/);
+  await expect(page.getByRole('heading', { name: /Temporada 2027/, level: 1 })).toBeVisible();
+  await expect(enlace).toHaveAttribute('aria-current', 'page');
+  // Las pestañas llegan a esa temporada, y su configuración no es la de una nueva
+  await page.goto('/administracion/temporadas/actual/configuracion');
+  await expect(page).toHaveURL(/\/temporadas\/2\/configuracion$/);
+  await expect(page.getByRole('button', { name: '2026-09-12' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 });
