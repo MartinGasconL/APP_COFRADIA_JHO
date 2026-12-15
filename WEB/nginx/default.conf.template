@@ -18,8 +18,13 @@ server {
         return 200 'ok';
     }
 
+    # La API se busca por nombre en cada petición (con 10 s de caché), no solo al arrancar: al desplegarla
+    # cambia de IP y, con la antigua, la web respondería 502 hasta reiniciarse.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+    set $api_upstream ${API_UPSTREAM};
+
     location /api/ {
-        proxy_pass ${API_UPSTREAM};
+        proxy_pass $api_upstream;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;

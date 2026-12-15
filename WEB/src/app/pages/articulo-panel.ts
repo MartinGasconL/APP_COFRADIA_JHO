@@ -1,9 +1,12 @@
 import { Component, EventEmitter, Input, OnChanges, Output, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { RepartoUbicaciones } from './reparto-ubicaciones';
+import { FotosArticulo } from './fotos-articulo';
 import {
   AdminService,
   Articulo,
+  CatalogoOpcion,
   ESTADOS_ARTICULO,
   EventoInventario,
   GRUPOS,
@@ -29,6 +32,7 @@ const ICONOS: Record<string, string> = {
   BAJA: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
   PRESTAMO: 'M5 12h14M13 6l6 6-6 6',
   DEVOLUCION: 'M19 12H5M11 6l-6 6 6 6',
+  TRASLADO: 'M7 7h11l-3-3M17 17H6l3 3',
 };
 
 type Borrador = Omit<Articulo, 'id'>;
@@ -49,7 +53,7 @@ const VACIO: Borrador = {
  */
 @Component({
   selector: 'app-articulo-panel',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, RepartoUbicaciones, FotosArticulo],
   template: `
     @if (editing()) {
       <form class="ap-head" (ngSubmit)="guardar()" #af="ngForm">
@@ -182,6 +186,10 @@ const VACIO: Borrador = {
       <p role="alert" class="admin-error">{{ error() }}</p>
     }
 
+    @if (articuloId != null) {
+      <app-fotos-articulo [articuloId]="articuloId" [editable]="editing()" />
+    }
+
     @if (data()?.articulo?.conCodigo) {
       <p class="ap-empty">
         Este artículo se lleva por unidades con código: cada unidad aparece en el inventario con su
@@ -200,6 +208,13 @@ const VACIO: Borrador = {
         </div>
       </div>
 
+      <app-reparto-ubicaciones
+        [articuloId]="h.articulo.id"
+        [reparto]="h.articulo.ubicaciones"
+        [ubicaciones]="ubicaciones()"
+        (movido)="cargar(); changed.emit()"
+      />
+
       @if (editing()) {
         <section class="ap-section" aria-labelledby="ap-registrar">
           <h3 id="ap-registrar">Registrar movimiento</h3>
@@ -207,9 +222,13 @@ const VACIO: Borrador = {
             <div class="mov-tipos" role="radiogroup" aria-label="Tipo de movimiento">
               @for (t of tipos; track t.value) {
                 <label class="mov-tipo" [class.on]="nuevo.tipo === t.value">
-                  <input type="radio" name="tipo" [value]="t.value" [(ngModel)]="nuevo.tipo" />{{
-                    t.label
-                  }}
+                  <input
+                    type="radio"
+                    name="tipo"
+                    [value]="t.value"
+                    [(ngModel)]="nuevo.tipo"
+                    (ngModelChange)="ajustarUbicacion()"
+                  />{{ t.label }}
                 </label>
               }
             </div>
@@ -226,6 +245,23 @@ const VACIO: Borrador = {
                   [(ngModel)]="nuevo.cantidad"
                   required
               /></label>
+              <label
+                >{{ esSalida() ? 'Sale de' : 'Entra en' }}
+                <select name="ubicacionMov" [(ngModel)]="nuevo.ubicacion">
+                  @if (esSalida()) {
+                    @for (r of h.articulo.ubicaciones; track r.ubicacion) {
+                      <option [ngValue]="r.ubicacion">
+                        {{ r.ubicacion || 'Sin ubicación' }} ({{ r.cantidad }})
+                      </option>
+                    }
+                  } @else {
+                    <option [ngValue]="null">Sin ubicación</option>
+                    @for (u of ubicaciones(); track u.id) {
+                      <option [ngValue]="u.nombre">{{ u.nombre }}</option>
+                    }
+                  }
+                </select>
+              </label>
               @if (nuevo.tipo === 'COMPRA' || nuevo.tipo === 'VENTA') {
                 <label
                   >Precio por unidad (€)
@@ -306,6 +342,9 @@ const VACIO: Borrador = {
                 <p class="inv-main">{{ texto(e) }}</p>
                 <p class="inv-meta">
                   {{ fecha(e.fecha) }}
+                  @if (e.ubicacion && e.tipo !== 'TRASLADO') {
+                    · {{ sale(e) ? 'desde' : 'en' }} {{ e.ubicacion }}
+                  }
                   @if (e.prestamoId) {
                     ·
                     <a
@@ -527,6 +566,7 @@ export class ArticuloPanel implements OnChanges {
     !!this.data()?.articulo?.conCodigo && (this.data()?.articulo?.piezas ?? 0) > 0;
   data = signal<HistorialInventario | null>(null);
   socios = signal<Socio[]>([]);
+  ubicaciones = signal<CatalogoOpcion[]>([]);
   editing = signal(false);
   error = signal('');
   saveError = signal('');
@@ -547,6 +587,10 @@ export class ArticuloPanel implements OnChanges {
     this.api
       .list<Socio>('socios')
       .subscribe({ next: (s) => this.socios.set(s), error: () => this.socios.set([]) });
+    this.api.list<CatalogoOpcion>('catalogos/ubicaciones').subscribe({
+      next: (u) => this.ubicaciones.set(u),
+      error: () => this.ubicaciones.set([]),
+    });
   }
 
   ngOnChanges() {
@@ -570,6 +614,7 @@ export class ArticuloPanel implements OnChanges {
     this.api.historial(this.articuloId).subscribe({
       next: (h) => {
         this.data.set(h);
+        this.ajustarUbicacion();
         if (abrirEdicion) this.editar();
       },
       error: (e) => this.error.set(e.error?.detail || 'No se pudo cargar el artículo'),
@@ -667,6 +712,14 @@ export class ArticuloPanel implements OnChanges {
     });
   }
 
+  esSalida = () => this.nuevo.tipo === 'VENTA' || this.nuevo.tipo === 'BAJA';
+  /** Una salida solo puede partir de un sitio con existencias: si el elegido no las tiene, se pone el primero. */
+  ajustarUbicacion() {
+    const conStock = this.data()?.articulo.ubicaciones ?? [];
+    if (this.esSalida() && !conStock.some((r) => r.ubicacion === this.nuevo.ubicacion))
+      this.nuevo.ubicacion = conStock[0]?.ubicacion ?? null;
+  }
+
   contraparteLabel() {
     return this.nuevo.tipo === 'VENTA'
       ? 'Comprador'
@@ -695,6 +748,8 @@ export class ArticuloPanel implements OnChanges {
         return `Donación de ${uds}${e.contraparte ? ' de ' + e.contraparte : ''}`;
       case 'BAJA':
         return `Baja de ${uds}`;
+      case 'TRASLADO':
+        return `Cambio de ubicación de ${uds}: ${e.ubicacion || 'Sin ubicación'} → ${e.ubicacionDestino}`;
       case 'PRESTAMO':
         return `Préstamo a ${e.contraparte}`;
       case 'DEVOLUCION':
@@ -707,6 +762,7 @@ export class ArticuloPanel implements OnChanges {
   delta(e: EventoInventario) {
     if (e.tipo === 'PRESTAMO') return 'sale';
     if (e.tipo === 'DEVOLUCION') return 'vuelve';
+    if (e.tipo === 'TRASLADO') return `${e.cantidad}`;
     return (this.entra(e) ? '+' : '−') + e.cantidad;
   }
   entra = (e: EventoInventario) => e.tipo === 'COMPRA' || e.tipo === 'DONACION';
@@ -724,6 +780,7 @@ export class ArticuloPanel implements OnChanges {
       socioId: null,
       contraparte: null,
       notas: null,
+      ubicacion: null,
     };
   }
 }

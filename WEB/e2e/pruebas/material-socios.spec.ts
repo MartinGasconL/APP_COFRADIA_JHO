@@ -10,6 +10,7 @@ async function mockAdmin(page: Page) {
       { id: 1, nombre: 'Bombo', permiteDesfase: true },
       { id: 2, nombre: 'Tambor', permiteDesfase: false },
     ],
+    'catalogos/comercios': [],
     'catalogos/ubicaciones': [
       { id: 1, nombre: 'Rebeca' },
       { id: 2, nombre: 'Martín' },
@@ -237,7 +238,7 @@ test('Inventario: unidades con código y artículos por cantidad en una tabla @i
       .getByRole('row')
       .filter({ has: page.getByRole('button', { name: 'TA1', exact: true }) })
       .getByRole('cell')
-      .nth(3),
+      .nth(4), // Código, Artículo, Grupo, Ubicación, Existencias
   ).toHaveText('1');
   // Artículo por cantidad sin existencias: oculto hasta desmarcar la casilla
   await expect(tabla.getByRole('button', { name: 'Correa', exact: true })).toHaveCount(0);
@@ -376,6 +377,7 @@ test('Configuración: catálogos y opciones disponibles en formularios @interfaz
     ['Tipos de socios', 'Colaborador'],
     ['Instrumentos', 'Timbal'],
     ['Ubicaciones', 'Local de ensayo'],
+    ['Comercios', 'Percusión Aragón'],
   ]) {
     const region = page.getByRole('region', { name: section, exact: true });
     await region.getByRole('textbox', { name: 'Nombre', exact: true }).fill(name);

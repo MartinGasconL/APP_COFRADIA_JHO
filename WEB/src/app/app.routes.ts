@@ -35,6 +35,7 @@ export const routes: Routes = [
           { path: 'socios', data: { kind: 'socios' }, loadComponent: () => import('./pages/admin-list').then(m => m.AdminList) },
           { path: 'ensayos', data: { tipo: 'asistencia' }, loadComponent: () => import('./pages/ensayos-matriz').then(m => m.EnsayosMatriz) },
           { path: 'canciones', data: { tipo: 'canciones' }, loadComponent: () => import('./pages/ensayos-matriz').then(m => m.EnsayosMatriz) },
+          { path: 'gastos', loadComponent: () => import('./pages/gastos').then(m => m.Gastos) },
           { path: 'configuracion', loadComponent: () => import('./pages/temporada-form').then(m => m.TemporadaForm) },
         ],
       },

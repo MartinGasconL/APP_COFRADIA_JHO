@@ -8,6 +8,10 @@ public class Adjunto {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) public Long id;
     public Long socioId;
     public Long prestamoId;
+    /** Fotografía de un artículo del inventario. */
+    public Long articuloId;
+    /** Justificante (foto o PDF) de un gasto o abono. */
+    public Long apunteId;
     public String nombre;
     public String tipo;
     @com.fasterxml.jackson.annotation.JsonIgnore public String ruta;

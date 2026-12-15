@@ -14,8 +14,9 @@ COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY nginx/30-basic-auth.sh /docker-entrypoint.d/30-basic-auth.sh
 RUN chmod +x /docker-entrypoint.d/30-basic-auth.sh
 COPY --from=build /src/dist/web-cofradia/browser /usr/share/nginx/html
-# Solo se sustituyen en la plantilla las variables API_*
-ENV NGINX_ENVSUBST_FILTER=API_ \
+# Solo se sustituyen en la plantilla las variables API_* y los DNS del contenedor (los lee la imagen de nginx)
+ENV NGINX_ENVSUBST_FILTER="^(API_|NGINX_LOCAL_RESOLVERS)" \
+    NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
     API_UPSTREAM=http://api:8080
 EXPOSE 80
 HEALTHCHECK --interval=15s --timeout=5s --retries=5 CMD wget -qO- http://127.0.0.1/healthz >/dev/null || exit 1

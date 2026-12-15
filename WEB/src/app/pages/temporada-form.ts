@@ -126,7 +126,7 @@ interface Mes {
                 type="checkbox"
                 [checked]="canciones().has(s.id)"
                 (change)="alternarCancion(s.id)"
-              />{{ s.title }}</label
+              />{{ s.title }}{{ s.draft ? ' (borrador)' : '' }}</label
             >
           } @empty {
             <p>No hay canciones en el repertorio.</p>
@@ -228,10 +228,8 @@ export class TemporadaForm {
   saved = signal(false);
 
   repertorio = computed(() =>
-    this.data
-      .songs()
-      .filter((s) => !s.draft)
-      .sort((a, b) => a.title.localeCompare(b.title, 'es')),
+    // También los borradores: se puede ensayar una canción antes de publicarla.
+    [...this.data.songs()].sort((a, b) => a.title.localeCompare(b.title, 'es')),
   );
 
   meses = computed<Mes[]>(() => {

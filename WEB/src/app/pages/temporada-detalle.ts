@@ -86,6 +86,7 @@ export class TemporadaDetalle {
     { ruta: 'socios', nombre: 'Socios' },
     { ruta: 'ensayos', nombre: 'Ensayos' },
     { ruta: 'canciones', nombre: 'Canciones' },
+    { ruta: 'gastos', nombre: 'Gastos' },
     { ruta: 'configuracion', nombre: 'Configuración' },
   ];
   temporada = signal<Temporada | null>(null);

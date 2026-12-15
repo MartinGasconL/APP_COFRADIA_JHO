@@ -21,15 +21,16 @@ public class AdminService {
     private final CatalogoService catalogos;
     private final es.cofradia.repertorio.media.MediaStorage storage;
     private final MaterialCambioRepository cambios;
+    private final UbicacionCambioRepository ubicaciones;
     public final BigDecimal fianzaPorPieza;
     /** Con método: el servicio es transaccional y desde fuera se accede a su proxy, cuyos campos valen null. */
     public BigDecimal getFianzaPorPieza() { return fianzaPorPieza; }
     public AdminService(SocioRepository socios, ArticuloRepository articulos, MaterialRepository materiales,
         PrestamoRepository prestamos, EntityManager em, AdjuntoRepository adjuntos, CatalogoService catalogos,
-        es.cofradia.repertorio.media.MediaStorage storage, MaterialCambioRepository cambios,
+        es.cofradia.repertorio.media.MediaStorage storage, MaterialCambioRepository cambios, UbicacionCambioRepository ubicaciones,
         @Value("${cofradia.fianza-por-pieza}") BigDecimal fianzaPorPieza) {
         this.socios=socios; this.articulos=articulos; this.materiales=materiales; this.prestamos=prestamos; this.em=em; this.fianzaPorPieza=fianzaPorPieza;
-        this.adjuntos=adjuntos; this.storage=storage; this.cambios=cambios;
+        this.adjuntos=adjuntos; this.storage=storage; this.cambios=cambios; this.ubicaciones=ubicaciones;
         this.catalogos=catalogos;
     }
     public List<Socio> socios() { var rows=socios.findByDeletedFalseOrderByNumeroSocio(); rows.forEach(s -> s.asignaciones.size()); return rows; }
@@ -60,12 +61,19 @@ public class AdminService {
         if(id!=null && a.conCodigo && !conCodigo && materiales.findAll().stream().anyMatch(m -> m.articuloId.equals(a.id)))
             throw conflict("El artículo tiene unidades con código: no puede pasar a llevarse por cantidad");
         a.conCodigo=conCodigo; a.nombre=r.nombre().trim(); a.prefijo=r.prefijo(); a.requiereFianza=r.requiereFianza();
-        a.grupoEdad=r.grupoEdad()==null||r.grupoEdad().isBlank()?null:r.grupoEdad(); a.estado=r.estado()==null||r.estado().isBlank()?"bueno":r.estado(); return articulos.save(a);
+        a.grupoEdad=r.grupoEdad()==null||r.grupoEdad().isBlank()?null:r.grupoEdad(); a.estado=r.estado()==null||r.estado().isBlank()?"bueno":r.estado();
+        return articulos.save(a);
     }
     public void deleteArticulo(Long id) {
         var a=articulo(id);
         if(materiales.findAll().stream().anyMatch(m -> m.articuloId.equals(id))) throw conflict("El artículo tiene piezas de inventario");
+        var fotos=adjuntos.findByArticuloIdOrderById(id);
+        adjuntos.deleteAll(fotos);
         articulos.delete(a);
+        org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+            new org.springframework.transaction.support.TransactionSynchronization() {
+                @Override public void afterCommit() { fotos.forEach(f -> storage.deleteQuietly(f.ruta)); }
+            });
     }
     public List<Material> materiales() { return materiales.findAll().stream().map(this::availability).toList(); }
     public Material material(Long id) { return availability(materiales.findById(id).orElseThrow(() -> missing("Pieza"))); }
@@ -84,6 +92,7 @@ public class AdminService {
         m.estado=r.estado()==null?"bueno":r.estado(); m.ubicacion=catalogos.optional("ubicaciones",r.ubicacion()); m.notas=r.notas();
         var guardada=materiales.saveAndFlush(m);
         registrarCambio(guardada, antes);
+        registrarUbicacion(guardada.id,antes==null?null:antes.get("Ubicación"),guardada.ubicacion,antes==null);
         return availability(guardada);
     }
     public void deleteMaterial(Long id) {
@@ -144,6 +153,15 @@ public class AdminService {
         Map<String,String> v=new LinkedHashMap<>();
         v.put("Código",m.identificador); v.put("Grupo",m.grupoEdad); v.put("Talla",m.talla); v.put("Estado",m.estado);
         v.put("Ubicación",m.ubicacion); v.put("Notas",m.notas); return v;
+    }
+    /** Apunta en el rastro de la unidad el paso a una nueva (o a ninguna). Las altas sin ubicación no dejan rastro. */
+    private void registrarUbicacion(Long materialId, String antes, String despues, boolean alta) {
+        if(alta ? blank(despues)==null : Objects.equals(blank(antes),blank(despues))) return;
+        var u=new UbicacionCambio(); u.materialId=materialId; u.ubicacion=blank(despues);
+        u.desde=java.time.LocalDateTime.now();
+        var auth=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        u.registradoPor=auth==null?null:auth.getName();
+        ubicaciones.save(u);
     }
     private void registrarCambio(Material m, Map<String,String> antes) {
         String detalle;

@@ -19,6 +19,7 @@ interface Fila {
   articuloId: number;
   nombre: string;
   grupo: string | null;
+  ubicacion: string | null;
   estado: string;
   existencias: number;
 }
@@ -117,6 +118,7 @@ type Ventana =
                 <th>Código</th>
                 <th>Artículo</th>
                 <th>Grupo</th>
+                <th>Ubicación</th>
                 <th>Existencias</th>
                 <th>Estado</th>
                 <th><span class="sr-only">Acciones</span></th>
@@ -152,6 +154,7 @@ type Ventana =
                     }
                   </td>
                   <td>{{ f.grupo || '—' }}</td>
+                  <td>{{ f.ubicacion || '—' }}</td>
                   <td>
                     <strong>{{ f.existencias }}</strong>
                   </td>
@@ -209,7 +212,7 @@ type Ventana =
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="6">
+                  <td colspan="7">
                     @if (soloConExistencias() && filas().length) {
                       No hay resultados con existencias. Desmarca «Ocultar artículos sin
                       existencias» para ver el resto.
@@ -387,6 +390,7 @@ export class Inventario {
         articuloId: u.articuloId,
         nombre: porId.get(u.articuloId)?.nombre ?? '',
         grupo: u.grupoEdad,
+        ubicacion: u.ubicacion || null,
         estado: u.prestado ? 'prestado' : u.estado,
         existencias: u.estado === 'baja' ? 0 : 1,
       }));
@@ -399,6 +403,15 @@ export class Inventario {
         articuloId: a.id,
         nombre: a.nombre,
         grupo: a.grupoEdad,
+        // En un solo sitio basta su nombre; repartidas, cuántas hay en cada uno.
+        ubicacion:
+          (a.ubicaciones ?? [])
+            .map((r) => {
+              const sitio = r.ubicacion || 'Sin ubicación';
+              return a.ubicaciones.length > 1 ? `${sitio} (${r.cantidad})` : r.ubicacion;
+            })
+            .filter(Boolean)
+            .join(', ') || null,
         estado: a.estado,
         existencias: a.existencias,
       }));

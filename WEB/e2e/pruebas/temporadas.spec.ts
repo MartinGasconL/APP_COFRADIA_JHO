@@ -128,6 +128,7 @@ test('histórico: año, número de socios, inicio y fin; editar días y cancione
     'Socios',
     'Ensayos',
     'Canciones',
+    'Gastos',
     'Configuración',
   ]);
   await expect(pestanas.getByRole('link', { name: 'Préstamos' })).toHaveAttribute(

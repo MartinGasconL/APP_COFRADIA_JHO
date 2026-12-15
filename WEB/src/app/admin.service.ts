@@ -74,8 +74,13 @@ export interface Adjunto {
   nombre: string;
   tipo: string;
 }
-export type TipoMovimiento = 'COMPRA' | 'DONACION' | 'VENTA' | 'BAJA';
+export type TipoMovimiento = 'COMPRA' | 'DONACION' | 'VENTA' | 'BAJA' | 'TRASLADO';
 export type TipoEvento = TipoMovimiento | 'PRESTAMO' | 'DEVOLUCION' | 'ALTA' | 'CAMBIO';
+/** Existencias de un artículo en una ubicación (null = sin ubicación). */
+export interface RepartoUbicacion {
+  ubicacion: string | null;
+  cantidad: number;
+}
 export interface ArticuloResumen {
   id: number;
   nombre: string;
@@ -84,6 +89,8 @@ export interface ArticuloResumen {
   conCodigo: boolean;
   grupoEdad: GrupoEdad | null;
   estado: EstadoArticulo;
+  /** Reparto de las existencias; vacío en los que llevan código. */
+  ubicaciones: RepartoUbicacion[];
   existencias: number;
   piezas: number;
   piezasPrestadas: number;
@@ -101,6 +108,15 @@ export interface EventoInventario {
   notas: string | null;
   movimientoId: number | null;
   registradoPor: string | null;
+  ubicacion?: string | null;
+  ubicacionDestino?: string | null;
+}
+/** Paso de una unidad por una ubicación; hasta = null si sigue ahí, ubicacion = null si se quitó. */
+export interface TramoUbicacion {
+  ubicacion: string | null;
+  desde: string;
+  hasta: string | null;
+  registradoPor: string | null;
 }
 export interface HistorialInventario {
   articulo: ArticuloResumen;
@@ -112,6 +128,7 @@ export interface HistorialUnidad {
   unidad: Material;
   articulo: string;
   eventos: EventoInventario[];
+  ubicaciones: TramoUbicacion[];
 }
 export interface MovimientoNuevo {
   tipo: TipoMovimiento;
@@ -121,6 +138,9 @@ export interface MovimientoNuevo {
   socioId: number | null;
   contraparte: string | null;
   notas: string | null;
+  /** A dónde entra o de dónde sale; ubicacionDestino solo en los traslados. */
+  ubicacion: string | null;
+  ubicacionDestino?: string | null;
 }
 export type Kind = 'socios' | 'materiales' | 'prestamos';
 export const paths: Record<Kind, string> = {
@@ -179,5 +199,14 @@ export class AdminService {
     const data = new FormData();
     data.append('file', file);
     return this.http.post<Adjunto>(`${this.base}/${kind}/${id}/adjuntos`, data);
+  }
+  /** Fotos de un artículo del inventario (las comparten todas sus unidades). */
+  fotos(articuloId: number) {
+    return this.http.get<Adjunto[]>(`${this.base}/articulos/${articuloId}/adjuntos`);
+  }
+  subirFoto(articuloId: number, file: File) {
+    const data = new FormData();
+    data.append('file', file);
+    return this.http.post<Adjunto>(`${this.base}/articulos/${articuloId}/adjuntos`, data);
   }
 }

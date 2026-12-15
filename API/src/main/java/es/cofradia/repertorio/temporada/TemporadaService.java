@@ -115,6 +115,10 @@ public class TemporadaService {
     @Transactional
     public void borrar(Long id) {
         detalle(id);
+        Integer apuntes = db.queryForObject("SELECT COUNT(*) FROM apuntes WHERE temporada_id = ?", Integer.class, id);
+        if (apuntes != null && apuntes > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La temporada tiene gastos o abonos registrados y no se puede borrar.");
+        }
         db.update("DELETE FROM temporadas WHERE id = ?", id);
     }
 

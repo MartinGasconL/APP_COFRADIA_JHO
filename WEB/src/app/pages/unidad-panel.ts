@@ -1,6 +1,8 @@
 import { Component, EventEmitter, Input, OnChanges, Output, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { RastroUbicaciones } from './rastro-ubicaciones';
+import { FotosArticulo } from './fotos-articulo';
 import {
   AdminService,
   ArticuloResumen,
@@ -41,7 +43,7 @@ interface Borrador {
  */
 @Component({
   selector: 'app-unidad-panel',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, RastroUbicaciones, FotosArticulo],
   template: `
     @if (editing()) {
       <form class="up-head" (ngSubmit)="guardar()" #uf="ngForm">
@@ -176,6 +178,10 @@ interface Borrador {
           </button>
         </div>
       </header>
+
+      <app-fotos-articulo [articuloId]="h.unidad.articuloId" [titulo]="'Fotos de ' + h.articulo" />
+
+      <app-rastro-ubicaciones [tramos]="h.ubicaciones" />
 
       <section aria-labelledby="up-historico">
         <h3 id="up-historico" class="up-h3">Histórico</h3>

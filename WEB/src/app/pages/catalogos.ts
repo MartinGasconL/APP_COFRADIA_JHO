@@ -26,7 +26,7 @@ interface Seccion {
         <div>
           <p class="eyebrow">Configuración</p>
           <h1>Catálogo</h1>
-          <p>Define las opciones disponibles en las fichas de material y socios.</p>
+          <p>Define las opciones disponibles en las fichas de material, socios y gastos.</p>
         </div>
       </header>
       @if (error()) {
@@ -172,6 +172,13 @@ export class Catalogos {
       key: 'ubicaciones',
       titulo: 'Ubicaciones',
       descripcion: 'Lugares o personas que guardan el material.',
+      items: [],
+      edit: this.empty(),
+    },
+    {
+      key: 'comercios',
+      titulo: 'Comercios',
+      descripcion: 'Tiendas y proveedores de los gastos y abonos de la temporada.',
       items: [],
       edit: this.empty(),
     },

@@ -135,4 +135,113 @@ class InventarioApiTest {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/materiales")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"articuloId\":" + escudo + ",\"grupoEdad\":\"Adulto\"}")).andExpect(status().isConflict());
     }
+
+    JsonNode actualizar(String url, Object body) throws Exception {
+        var r = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(url)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(body)))
+                .andExpect(status().isOk()).andReturn();
+        return json.readTree(r.getResponse().getContentAsByteArray());
+    }
+
+    void rechaza(Map<String, Object> body, int codigo, String detalle) throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/inventario/articulos/" + escudo + "/movimientos")
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(body)))
+                .andExpect(status().is(codigo)).andExpect(jsonPath("$.detail").value(detalle));
+    }
+
+    @Test
+    void lasExistenciasSeRepartenPorUbicacionYSeMueveUnaCantidad() throws Exception {
+        String sufijo = UUID.randomUUID().toString().substring(0, 6), martin = "Martín " + sufijo, rebeca = "Rebeca " + sufijo;
+        long martinId = post("/api/v1/catalogos/ubicaciones", Map.of("nombre", martin)).get("id").asLong();
+        long rebecaId = post("/api/v1/catalogos/ubicaciones", Map.of("nombre", rebeca)).get("id").asLong();
+
+        // Siete escudos en Martín; dos pasan a Rebeca. Sigue siendo un solo artículo con siete.
+        long compra = movimiento(Map.of("tipo", "COMPRA", "cantidad", 7, "importeUnitario", 18, "ubicacion", martin)).get("movimientoId").asLong();
+        JsonNode cambio = movimiento(Map.of("tipo", "TRASLADO", "cantidad", 2, "ubicacion", martin, "ubicacionDestino", rebeca));
+        assertThat(cambio.get("ubicacion").asText()).isEqualTo(martin);
+        assertThat(cambio.get("ubicacionDestino").asText()).isEqualTo(rebeca);
+        assertThat(cambio.get("registradoPor").asText()).isEqualTo("tesorera");
+        mvc.perform(get("/api/v1/inventario/articulos/" + escudo))
+                .andExpect(jsonPath("$.articulo.existencias").value(7))
+                .andExpect(jsonPath("$.totalCompras").value(126.0))
+                .andExpect(jsonPath("$.articulo.ubicaciones.length()").value(2))
+                .andExpect(jsonPath("$.articulo.ubicaciones[0].ubicacion").value(martin))
+                .andExpect(jsonPath("$.articulo.ubicaciones[0].cantidad").value(5))
+                .andExpect(jsonPath("$.articulo.ubicaciones[1].ubicacion").value(rebeca))
+                .andExpect(jsonPath("$.articulo.ubicaciones[1].cantidad").value(2));
+
+        // No se mueve ni se vende más de lo que hay en cada sitio, aunque en total sí haya.
+        rechaza(Map.of("tipo", "TRASLADO", "cantidad", 6, "ubicacion", martin, "ubicacionDestino", rebeca), 409,
+                "No hay tantas existencias en «" + martin + "»: hay 5.");
+        rechaza(Map.of("tipo", "VENTA", "cantidad", 3, "contraparte", "Ana", "ubicacion", rebeca), 409,
+                "No hay tantas existencias en «" + rebeca + "»: hay 2.");
+        rechaza(Map.of("tipo", "TRASLADO", "cantidad", 1, "ubicacion", martin, "ubicacionDestino", martin), 400,
+                "El origen y el destino son la misma ubicación.");
+        rechaza(Map.of("tipo", "TRASLADO", "cantidad", 1, "ubicacion", martin), 400, "Indica a qué ubicación se mueve.");
+        // Borrar la compra dejaría Martín en negativo.
+        mvc.perform(delete("/api/v1/inventario/movimientos/" + compra)).andExpect(status().isConflict());
+
+        // Vender los dos de Rebeca la deja vacía: entonces sí se puede borrar la ubicación, pero no la de Martín.
+        mvc.perform(delete("/api/v1/catalogos/ubicaciones/" + rebecaId)).andExpect(status().isConflict());
+        movimiento(Map.of("tipo", "VENTA", "cantidad", 2, "contraparte", "Ana", "ubicacion", rebeca));
+        mvc.perform(delete("/api/v1/catalogos/ubicaciones/" + rebecaId)).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/v1/catalogos/ubicaciones/" + martinId)).andExpect(status().isConflict());
+
+        // Renombrar una ubicación no pierde sus existencias.
+        actualizar("/api/v1/catalogos/ubicaciones/" + martinId, Map.of("nombre", "Local M " + sufijo));
+        mvc.perform(get("/api/v1/inventario/articulos/" + escudo))
+                .andExpect(jsonPath("$.articulo.ubicaciones.length()").value(1))
+                .andExpect(jsonPath("$.articulo.ubicaciones[0].ubicacion").value("Local M " + sufijo))
+                .andExpect(jsonPath("$.articulo.ubicaciones[0].cantidad").value(5));
+    }
+
+    @Test
+    void laUbicacionDeUnaUnidadDejaRastro() throws Exception {
+        String sufijo = UUID.randomUUID().toString().substring(0, 6);
+        long almacen = post("/api/v1/catalogos/ubicaciones", Map.of("nombre", "Almacén " + sufijo)).get("id").asLong();
+        String casa = post("/api/v1/catalogos/ubicaciones", Map.of("nombre", "Casa " + sufijo)).get("nombre").asText();
+
+        // Unidad con código: alta sin ubicación (sin rastro), luego dos ubicaciones y quitarla.
+        long tambor = post("/api/v1/articulos", Map.of("nombre", "Tambor U " + sufijo, "prefijo", "T",
+                "requiereFianza", false, "conCodigo", true)).get("id").asLong();
+        Map<String, Object> unidad = new HashMap<>(Map.of("articuloId", tambor, "grupoEdad", "Adulto"));
+        long id = post("/api/v1/materiales", unidad).get("id").asLong();
+        unidad.put("ubicacion", "Almacén " + sufijo);
+        actualizar("/api/v1/materiales/" + id, unidad);
+        unidad.put("talla", "M"); // un cambio que no es de ubicación no deja tramo nuevo
+        actualizar("/api/v1/materiales/" + id, unidad);
+        unidad.put("ubicacion", casa);
+        actualizar("/api/v1/materiales/" + id, unidad);
+        unidad.put("ubicacion", "");
+        actualizar("/api/v1/materiales/" + id, unidad);
+        mvc.perform(get("/api/v1/inventario/unidades/" + id))
+                .andExpect(jsonPath("$.ubicaciones.length()").value(3))
+                .andExpect(jsonPath("$.ubicaciones[0].ubicacion").doesNotExist())
+                .andExpect(jsonPath("$.ubicaciones[1].ubicacion").value(casa))
+                .andExpect(jsonPath("$.ubicaciones[2].ubicacion").value("Almacén " + sufijo));
+
+        // Renombrar la ubicación actualiza el rastro.
+        actualizar("/api/v1/catalogos/ubicaciones/" + almacen, Map.of("nombre", "Local " + sufijo));
+        mvc.perform(get("/api/v1/inventario/unidades/" + id))
+                .andExpect(jsonPath("$.ubicaciones[2].ubicacion").value("Local " + sufijo));
+    }
+
+    @Test
+    void lasFotosSonDelArticuloSoloImagenesYSeBorranConEl() throws Exception {
+        var foto = new org.springframework.mock.web.MockMultipartFile("file", "escudo.jpg", "image/jpeg", new byte[]{(byte) 0xFF, (byte) 0xD8, 1, 2});
+        var r = mvc.perform(multipart("/api/v1/articulos/" + escudo + "/adjuntos").file(foto))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.tipo").value("image/jpeg")).andReturn();
+        long id = json.readTree(r.getResponse().getContentAsByteArray()).get("id").asLong();
+        mvc.perform(get("/api/v1/articulos/" + escudo + "/adjuntos"))
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].nombre").value("escudo.jpg"));
+        mvc.perform(get("/api/v1/adjuntos/" + id)).andExpect(status().isOk());
+
+        var pdf = new org.springframework.mock.web.MockMultipartFile("file", "factura.pdf", "application/pdf", "%PDF-1.4".getBytes());
+        mvc.perform(multipart("/api/v1/articulos/" + escudo + "/adjuntos").file(pdf)).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/articulos/999999/adjuntos")).andExpect(status().isNotFound());
+
+        // Al borrar el artículo se van sus fotos.
+        mvc.perform(delete("/api/v1/articulos/" + escudo)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/adjuntos/" + id)).andExpect(status().isNotFound());
+    }
 }

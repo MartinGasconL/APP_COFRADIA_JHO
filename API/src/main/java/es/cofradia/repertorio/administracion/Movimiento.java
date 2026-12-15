@@ -5,13 +5,14 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/** Entrada o salida de existencias de un artículo (compra, donación recibida, venta, baja). */
+/** Entrada, salida o cambio de ubicación de existencias de un artículo que se lleva por cantidad. */
 @Entity @Table(name="inventario_movimientos")
 public class Movimiento {
     public enum Tipo {
-        COMPRA(true), DONACION(true), VENTA(false), BAJA(false);
-        public final boolean entrada;
-        Tipo(boolean entrada) { this.entrada = entrada; }
+        COMPRA(1), DONACION(1), VENTA(-1), BAJA(-1), TRASLADO(0);
+        /** 1: entran existencias; -1: salen; 0: solo cambian de ubicación. */
+        public final int signo;
+        Tipo(int signo) { this.signo = signo; }
     }
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) public Long id;
@@ -23,9 +24,13 @@ public class Movimiento {
     @Column(name="socio_id") public Long socioId;
     @Column(length=150) public String contraparte;
     @Column(columnDefinition="TEXT") public String notas;
+    /** A dónde entra (compra, donación) o de dónde sale (venta, baja, traslado). null = sin ubicación. */
+    public String ubicacion;
+    /** Solo en los traslados. */
+    @Column(name="ubicacion_destino") public String ubicacionDestino;
     @Column(name="registrado_por", length=80) public String registradoPor;
     @Column(name="registrado_en", nullable=false) public LocalDateTime registradoEn;
 
-    /** Efecto sobre las existencias: positivo para entradas, negativo para salidas. */
-    public int delta() { return tipo.entrada ? cantidad : -cantidad; }
+    /** Efecto sobre las existencias totales: positivo para entradas, negativo para salidas, 0 en traslados. */
+    public int delta() { return tipo.signo * cantidad; }
 }
