@@ -7,7 +7,7 @@ RUN --mount=type=cache,target=/root/.npm npm ci
 COPY . .
 RUN npm run build
 
-FROM nginx:1.27-alpine
+FROM nginx:1.31-alpine
 RUN apk add --no-cache apache2-utils \
  && touch /etc/nginx/auth.conf
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
