@@ -74,9 +74,9 @@ import { environment } from '../../environments/environment';
               >Inventario</a
             >
             <a
-              routerLink="/administracion/material/prestamos"
-              routerLinkActive="active"
-              ariaCurrentWhenActive="page"
+              routerLink="/administracion/temporadas/actual/prestamos"
+              [class.active]="enPrestamos()"
+              [attr.aria-current]="enPrestamos() ? 'page' : null"
               (click)="navOpen.set(false)"
               ><svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M7 7h11l-3-3M17 17H6l3 3" /></svg
@@ -84,8 +84,8 @@ import { environment } from '../../environments/environment';
             >
             <a
               routerLink="/administracion/temporadas"
-              routerLinkActive="active"
-              ariaCurrentWhenActive="page"
+              [class.active]="enTemporadas()"
+              [attr.aria-current]="enTemporadas() ? 'page' : null"
               (click)="navOpen.set(false)"
               ><svg viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="3" y="5" width="18" height="16" rx="2" />
@@ -200,9 +200,9 @@ import { environment } from '../../environments/environment';
             ><span>Inventario</span></a
           >
           <a
-            routerLink="/administracion/material/prestamos"
-            routerLinkActive="active"
-            ariaCurrentWhenActive="page"
+            routerLink="/administracion/temporadas/actual/prestamos"
+            [class.active]="enPrestamos()"
+            [attr.aria-current]="enPrestamos() ? 'page' : null"
             ><svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M7 7h11l-3-3M17 17H6l3 3" /></svg
             ><span>Préstamos</span></a
@@ -234,6 +234,17 @@ export class Shell implements OnInit {
   navOpen = signal(false);
   private url = signal(this.router.url);
   /** En la barra inferior se marca solo la temporada en curso, no las antiguas. */
+  /** Préstamos: la pestaña de una temporada o la ficha de un préstamo. */
+  enPrestamos = computed(() => {
+    const u = this.url().split(/[?#]/)[0];
+    return (
+      /^\/administracion\/temporadas\/[^/]+\/prestamos$/.test(u) ||
+      u.startsWith('/administracion/material/prestamos')
+    );
+  });
+  enTemporadas = computed(
+    () => this.url().startsWith('/administracion/temporadas') && !this.enPrestamos(),
+  );
   enTemporadaActual = computed(() => {
     const id = this.temporadas.actualId();
     return (

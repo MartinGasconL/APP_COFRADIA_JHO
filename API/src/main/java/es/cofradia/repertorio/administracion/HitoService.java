@@ -69,7 +69,7 @@ public class HitoService {
             case ENTREGA -> {
                 for (Linea l : elegidas(p, r.piezas(), l -> l.fechaPrestamo == null, "ya está entregada")) {
                     Material m = material(l.materialId);
-                    if ("dañado".equals(m.estado) || "baja".equals(m.estado)) throw conflict("La pieza " + m.identificador + " está " + m.estado + " y no se puede prestar");
+                    if ("roto".equals(m.estado) || "descatalogado".equals(m.estado)) throw conflict("La pieza " + m.identificador + " está " + m.estado + " y no se puede prestar");
                     if (prestamos.activos(m.id, p.id) > 0) throw conflict("La pieza " + m.identificador + " ya está en otro préstamo en curso");
                     l.fechaPrestamo = r.fecha();
                     h.piezas.add(m.id);
@@ -92,7 +92,7 @@ public class HitoService {
                 if (!p.fianzaPagada) throw conflict("La fianza no consta como pagada");
                 if (p.fianzaDevuelta) throw conflict("La fianza ya consta como devuelta");
                 h.importe = importe(r.importe() == null ? p.fianzaImporte : r.importe());
-                // Puede devolverse menos (por ejemplo, si el material vuelve dañado), pero no más.
+                // Puede devolverse menos (por ejemplo, si el material vuelve roto), pero no más.
                 if (p.fianzaImporte != null && p.fianzaImporte.signum() > 0 && h.importe.compareTo(p.fianzaImporte) > 0)
                     throw bad("No se puede devolver más que la fianza pagada (" + p.fianzaImporte + " €)");
                 p.fianzaDevuelta = true;

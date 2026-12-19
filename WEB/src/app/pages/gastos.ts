@@ -3,7 +3,15 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AdminService, Adjunto, CatalogoOpcion, Socio, today } from '../admin.service';
-import { Apunte, ApunteNuevo, FormaPago, GastosService, TipoApunte } from '../gastos.service';
+import {
+  Apunte,
+  ApunteNuevo,
+  ESTADOS_GASTO,
+  EstadoGasto,
+  FormaPago,
+  GastosService,
+  TipoApunte,
+} from '../gastos.service';
 import { TemporadaService, fechaLarga } from '../temporada.service';
 
 const euros = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
@@ -32,7 +40,7 @@ const MAXIMO = 20 * 1024 * 1024;
       <p role="alert" class="admin-error">{{ error() }}</p>
     }
 
-    <div class="admin-stats">
+    <div class="admin-stats gas-stats">
       <div class="stat-card">
         <span>Abonos</span><strong class="gas-in">{{ eur(totales().abonos) }}</strong>
       </div>
@@ -45,6 +53,14 @@ const MAXIMO = 20 * 1024 * 1024;
         <small
           >Efectivo {{ eur(totales().efectivo) }} · Transferencia
           {{ eur(totales().transferencia) }}</small
+        >
+      </div>
+      <div class="stat-card">
+        <span>Pendiente</span>
+        <strong>{{ eur(totales().pendiente) }}</strong>
+        <small
+          >Por devolver {{ eur(totales().adelantado) }} · Por pagar {{ eur(totales().porPagar) }} ·
+          Por cargar {{ eur(totales().porCargar) }}</small
         >
       </div>
     </div>
@@ -66,6 +82,15 @@ const MAXIMO = 20 * 1024 * 1024;
             <option value="">Todos</option>
             <option value="GASTO">Gastos</option>
             <option value="ABONO">Abonos</option>
+          </select>
+        </label>
+        <label
+          >Estado
+          <select [ngModel]="estado()" (ngModelChange)="estado.set($event)">
+            <option value="">Todos</option>
+            @for (e of estados; track e.valor) {
+              <option [value]="e.valor">{{ e.nombre }}</option>
+            }
           </select>
         </label>
         <label
@@ -95,21 +120,52 @@ const MAXIMO = 20 * 1024 * 1024;
             </thead>
             <tbody>
               @for (a of filtrados(); track a.id) {
-                <tr>
-                  <td class="gas-corto">{{ fecha(a.fecha) }}</td>
+                <tr class="gas-fila-ver" (click)="ver(a)">
+                  <td class="gas-corto solo-escritorio">{{ fecha(a.fecha) }}</td>
                   <td class="gas-concepto">
-                    <b>{{ a.titulo }}</b>
-                    <small>{{ a.tipo === 'GASTO' ? 'A' : 'De' }} {{ nombre(a) }}</small>
+                    <button
+                      type="button"
+                      class="gas-abrir"
+                      (click)="ver(a); $event.stopPropagation()"
+                      [attr.aria-label]="'Ver ' + a.titulo"
+                    >
+                      {{ a.titulo }}
+                    </button>
+                    @if (a.tipo === 'GASTO') {
+                      <span
+                        class="status-pill gas-estado"
+                        [attr.data-state]="nombreEstado(a.estado)"
+                        >{{ nombreEstado(a.estado) }}</span
+                      >
+                    }
+                    <small
+                      >{{ a.tipo === 'GASTO' ? 'A' : 'De' }} {{ nombre(a) }}
+                      @if (hechoPor(a); as h) {
+                        · Hecho por {{ h }}
+                      }
+                    </small>
+                    <span class="fila-sub" aria-hidden="true"
+                      >{{ a.tipo === 'GASTO' ? 'A' : 'De' }} {{ nombre(a) }}
+                      @if (hechoPor(a); as h) {
+                        · hecho por {{ h }}
+                      }
+                      · {{ fecha(a.fecha) }} · {{ nombrePago(a.formaPago) }}</span
+                    >
                     @if (a.descripcion) {
                       <small class="gas-desc">{{ a.descripcion }}</small>
                     }
                   </td>
-                  <td class="gas-corto">{{ nombrePago(a.formaPago) }}</td>
-                  <td [class.gas-vacio]="!a.adjuntos.length">
+                  <td class="gas-corto solo-escritorio">{{ nombrePago(a.formaPago) }}</td>
+                  <td class="gas-just" [class.gas-vacio]="!a.adjuntos.length">
                     @for (f of a.adjuntos; track f.id) {
-                      <a class="gas-file" [href]="api.ver(f)" target="_blank" rel="noopener">{{
-                        f.nombre
-                      }}</a>
+                      <a
+                        class="gas-file"
+                        [href]="api.ver(f)"
+                        target="_blank"
+                        rel="noopener"
+                        (click)="$event.stopPropagation()"
+                        >{{ f.nombre }}</a
+                      >
                     } @empty {
                       —
                     }
@@ -121,7 +177,7 @@ const MAXIMO = 20 * 1024 * 1024;
                   >
                     <strong>{{ a.tipo === 'ABONO' ? '+' : '−' }}{{ eur(a.importe) }}</strong>
                   </td>
-                  <td>
+                  <td (click)="$event.stopPropagation()">
                     <span class="row-actions">
                       @if (confirmar() === a.id) {
                         <button
@@ -190,6 +246,118 @@ const MAXIMO = 20 * 1024 * 1024;
       }
     </section>
 
+    <!-- Ficha de un gasto o abono: solo lectura, con las fotos en miniatura -->
+    <dialog
+      #ficha
+      class="admin-dialog gas-ficha"
+      aria-labelledby="gas-ficha-titulo"
+      (close)="viendo.set(null)"
+    >
+      @if (viendo(); as a) {
+        <header class="gas-ficha-cab">
+          <div>
+            <p class="eyebrow">{{ a.tipo === 'GASTO' ? 'Gasto' : 'Abono' }}</p>
+            <h2 id="gas-ficha-titulo">
+              {{ a.titulo }}
+              @if (a.tipo === 'GASTO') {
+                <span class="status-pill gas-estado" [attr.data-state]="nombreEstado(a.estado)">{{
+                  nombreEstado(a.estado)
+                }}</span>
+              }
+            </h2>
+          </div>
+          <button type="button" class="primary-btn" (click)="editarDesdeFicha(a)">Editar</button>
+          <button
+            type="button"
+            class="icon-action"
+            (click)="ficha.close()"
+            title="Cerrar"
+            aria-label="Cerrar"
+          >
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </header>
+
+        <p
+          class="gas-ficha-importe"
+          [class.gas-in]="a.tipo === 'ABONO'"
+          [class.gas-out]="a.tipo === 'GASTO'"
+        >
+          {{ a.tipo === 'ABONO' ? '+' : '−' }}{{ eur(a.importe) }}
+        </p>
+
+        <section class="gas-tarjeta" aria-labelledby="gas-ficha-datos">
+          <h3 id="gas-ficha-datos">Datos</h3>
+          <dl class="gas-datos">
+            <div>
+              <dt>Fecha</dt>
+              <dd>{{ fecha(a.fecha) }}</dd>
+            </div>
+            <div>
+              <dt>{{ a.tipo === 'GASTO' ? 'Pagado a' : 'Recibido de' }}</dt>
+              <dd>{{ nombre(a) }}</dd>
+            </div>
+            <div>
+              <dt>Forma de pago</dt>
+              <dd>{{ nombrePago(a.formaPago) }}</dd>
+            </div>
+            @if (a.tipo === 'GASTO') {
+              <div>
+                <dt>{{ a.estado === 'ADELANTADO' ? 'Adelantado por' : 'Hecho por' }}</dt>
+                <dd>{{ hechoPor(a) || '—' }}</dd>
+              </div>
+            }
+            @if (a.descripcion) {
+              <div class="gas-datos-ancho">
+                <dt>Descripción</dt>
+                <dd class="gas-ficha-desc">{{ a.descripcion }}</dd>
+              </div>
+            }
+          </dl>
+        </section>
+
+        <section class="gas-tarjeta" aria-labelledby="gas-ficha-just">
+          <h3 id="gas-ficha-just">Justificantes</h3>
+          @if (!a.adjuntos.length) {
+            <p class="gas-vacio-txt">Sin justificantes.</p>
+          } @else {
+            @if (imagenes(a).length) {
+              <ul class="gas-miniaturas">
+                @for (f of imagenes(a); track f.id) {
+                  <li>
+                    <button
+                      type="button"
+                      (click)="ampliar(f)"
+                      [attr.aria-label]="'Ampliar foto ' + f.nombre"
+                    >
+                      <img [src]="api.ver(f)" [alt]="f.nombre" loading="lazy" />
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+            @for (f of documentos(a); track f.id) {
+              <a class="gas-doc" [href]="api.ver(f)" target="_blank" rel="noopener"
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 3h8l4 4v14H6zM14 3v4h4" /></svg
+                >{{ f.nombre }}</a
+              >
+            }
+          }
+        </section>
+      }
+    </dialog>
+
+    <dialog #visor class="gas-visor" (close)="ampliada.set(null)" aria-label="Foto ampliada">
+      @if (ampliada(); as f) {
+        <img [src]="api.ver(f)" [alt]="f.nombre" />
+        <div class="gas-visor-bar">
+          <span>{{ f.nombre }}</span>
+          <button type="button" class="outline" (click)="visor.close()">Cerrar</button>
+        </div>
+      }
+    </dialog>
+
     <dialog
       #dialogo
       class="admin-dialog gas-dialog"
@@ -238,6 +406,61 @@ const MAXIMO = 20 * 1024 * 1024;
                 <option value="TRANSFERENCIA">Transferencia</option>
               </select>
             </label>
+            @if (draft.tipo === 'GASTO') {
+              <label
+                >Estado
+                <select name="estado" [(ngModel)]="draft.estado">
+                  @for (e of estados; track e.valor) {
+                    <option [ngValue]="e.valor">{{ e.nombre }}</option>
+                  }
+                </select>
+              </label>
+              <fieldset class="gas-wide gas-quien">
+                <legend>
+                  {{ draft.estado === 'ADELANTADO' ? 'Adelantado por' : 'Hecho por' }}
+                  @if (draft.estado !== 'ADELANTADO') {
+                    <small>(opcional)</small>
+                  }
+                </legend>
+                <div class="gas-opciones">
+                  @for (q of autores; track q.valor) {
+                    <label [class.on]="autor() === q.valor"
+                      ><input
+                        type="radio"
+                        name="autor"
+                        [value]="q.valor"
+                        [ngModel]="autor()"
+                        (ngModelChange)="autor.set($event)"
+                      />{{ q.nombre }}</label
+                    >
+                  }
+                </div>
+                @if (autor() === 'SOCIO') {
+                  <select
+                    name="hechoPorSocio"
+                    aria-label="Socio que lo hizo"
+                    [(ngModel)]="draft.hechoPorSocioId"
+                    [required]="draft.estado === 'ADELANTADO'"
+                  >
+                    <option [ngValue]="null">
+                      {{ draft.estado === 'ADELANTADO' ? 'Elige un socio…' : 'Sin indicar' }}
+                    </option>
+                    @for (s of socios(); track s.numeroSocio) {
+                      <option [ngValue]="s.numeroSocio">{{ s.nombre }} {{ s.apellidos }}</option>
+                    }
+                  </select>
+                } @else {
+                  <input
+                    name="hechoPor"
+                    aria-label="Nombre de quien lo hizo"
+                    placeholder="Nombre"
+                    maxlength="150"
+                    [(ngModel)]="draft.hechoPor"
+                    [required]="draft.estado === 'ADELANTADO'"
+                  />
+                }
+              </fieldset>
+            }
             <fieldset class="gas-wide gas-quien">
               <legend>{{ draft.tipo === 'GASTO' ? 'Pagado a' : 'Recibido de' }}</legend>
               <div class="gas-opciones">
@@ -347,14 +570,25 @@ const MAXIMO = 20 * 1024 * 1024;
           <section class="gas-files" aria-labelledby="gas-just">
             <div class="gas-files-head">
               <h3 id="gas-just">Justificantes</h3>
-              <label class="gas-add"
-                >Añadir foto o PDF
-                <input
-                  type="file"
-                  multiple
-                  accept="image/jpeg,image/png,image/webp,application/pdf"
-                  (change)="elegir($event)"
-              /></label>
+              <span class="gas-botones">
+                <!-- Aparte del selector, que en Android solo abre la galería -->
+                <label class="gas-add solo-tactil"
+                  >📷 Hacer foto
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    capture="environment"
+                    (change)="elegir($event)"
+                /></label>
+                <label class="gas-add"
+                  >Añadir foto o PDF
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/jpeg,image/png,image/webp,application/pdf"
+                    (change)="elegir($event)"
+                /></label>
+              </span>
             </div>
             <ul>
               @for (a of actuales(); track a.id) {
@@ -404,7 +638,10 @@ const MAXIMO = 20 * 1024 * 1024;
             <button
               class="primary-btn"
               [disabled]="
-                f.invalid || guardando() || (quien() === 'COMERCIO' && nuevoComercio() !== null)
+                f.invalid ||
+                guardando() ||
+                (quien() === 'COMERCIO' && nuevoComercio() !== null) ||
+                faltaAutor()
               "
             >
               {{ guardando() ? 'Guardando…' : 'Guardar' }}
@@ -461,6 +698,190 @@ const MAXIMO = 20 * 1024 * 1024;
       }
       .gas-wide {
         grid-column: 1 / -1;
+      }
+      /* Cuatro cifras: Abonos, Gastos, Saldo y Pendiente */
+      .gas-stats {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+      }
+      .gas-estado {
+        margin-left: 8px;
+        padding: 1px 8px;
+        font-size: 12px;
+        vertical-align: 1px;
+      }
+      .gas-quien legend small {
+        color: var(--muted);
+        font-weight: 400;
+      }
+      /* Lista: toda la fila abre la ficha */
+      .gas-fila-ver {
+        cursor: pointer;
+      }
+      .gas-abrir {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-weight: 700;
+        text-align: left;
+        cursor: pointer;
+      }
+      @media (hover: hover) {
+        .gas-abrir:hover {
+          text-decoration: underline;
+        }
+      }
+      /* Ficha de solo lectura */
+      .gas-ficha {
+        --ancho-ficha: 640px;
+        width: min(640px, calc(100vw - 32px));
+      }
+      .gas-ficha[open] {
+        display: grid;
+        gap: 16px;
+      }
+      .gas-ficha-cab {
+        position: sticky;
+        top: -24px;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: -24px -24px 0;
+        padding: 16px 16px 12px 24px;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface-solid);
+      }
+      .gas-ficha-cab > div {
+        flex: 1;
+        min-width: 0;
+      }
+      .gas-ficha-cab .eyebrow {
+        margin: 0;
+      }
+      .gas-ficha-cab h2 {
+        margin: 0;
+        font-size: 20px;
+        line-height: 1.25;
+        overflow-wrap: anywhere;
+      }
+      .gas-ficha-importe {
+        margin: 0;
+        font-size: 28px;
+        font-weight: 700;
+      }
+      .gas-tarjeta {
+        padding: 16px 18px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-control);
+        background: var(--surface-soft);
+      }
+      .gas-tarjeta h3 {
+        margin: 0 0 12px;
+        font-size: 16px;
+      }
+      .gas-datos {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 20px;
+        margin: 0;
+      }
+      .gas-datos dt {
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+      }
+      .gas-datos dd {
+        margin: 4px 0 0;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .gas-datos-ancho {
+        grid-column: 1 / -1;
+      }
+      .gas-ficha-desc {
+        font-weight: 400 !important;
+        white-space: pre-wrap;
+      }
+      .gas-vacio-txt {
+        margin: 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .gas-miniaturas {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+        gap: 10px;
+        margin: 0 0 10px;
+        padding: 0;
+        list-style: none;
+      }
+      .gas-miniaturas button {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1;
+        padding: 0;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: #fffdf8;
+        cursor: zoom-in;
+      }
+      .gas-miniaturas img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .gas-doc {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 40px;
+        color: var(--color-brand);
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .gas-doc svg {
+        flex: none;
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linejoin: round;
+      }
+      .gas-visor {
+        max-width: min(92vw, 1100px);
+        max-height: 92vh;
+        padding: 12px;
+        border: 0;
+        border-radius: 16px;
+      }
+      .gas-visor::backdrop {
+        background: #1a0f0acc;
+      }
+      .gas-visor img {
+        display: block;
+        max-width: 100%;
+        max-height: calc(92vh - 90px);
+        margin: 0 auto;
+        object-fit: contain;
+      }
+      .gas-visor-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 10px;
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
+      .gas-visor-bar button {
+        flex: none;
+        white-space: nowrap;
       }
       .gas-quien {
         display: grid;
@@ -551,6 +972,12 @@ const MAXIMO = 20 * 1024 * 1024;
         color: var(--color-brand);
         font-weight: 600;
       }
+      .gas-botones {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 8px;
+      }
       .gas-add {
         position: relative;
         display: inline-flex !important;
@@ -575,25 +1002,41 @@ const MAXIMO = 20 * 1024 * 1024;
         outline-offset: 2px;
       }
       @media (max-width: 600px) {
-        /* Concepto arriba; debajo, importe, fecha, pago y justificantes */
+        /* Como el inventario: concepto e importe arriba; quién, fecha y pago debajo, en pequeño */
+        .admin-table tbody tr {
+          flex-wrap: wrap;
+          align-items: baseline;
+          column-gap: 10px;
+        }
         td.gas-concepto {
-          order: -2;
-          flex: 1 0 100%;
+          flex: 1 1 0;
+          min-width: 0;
+          color: var(--color-brand);
           font-size: 16px;
+          line-height: 1.5;
+        }
+        td.gas-concepto > small:not(.gas-desc) {
+          display: none;
+        }
+        td.gas-concepto .gas-desc {
+          font-size: 13px;
         }
         td.gas-num {
-          order: -1;
+          flex: none;
           font-size: 16px;
         }
-        td.gas-corto:first-child {
-          flex: none;
-          font-size: 14px;
-        }
-        td.gas-vacio {
+        /* Los justificantes se ven en la ficha del gasto, no en la lista */
+        td.gas-just {
           display: none;
         }
         .gas-dialog .admin-fields {
           grid-template-columns: 1fr;
+        }
+        .gas-files-head {
+          flex-wrap: wrap;
+        }
+        .gas-botones {
+          justify-content: flex-start;
         }
       }
     `,
@@ -603,6 +1046,11 @@ export class Gastos {
   readonly api = inject(GastosService);
   private admin = inject(AdminService);
   @ViewChild('dialogo') dialogo!: ElementRef<HTMLDialogElement>;
+  @ViewChild('ficha') ficha!: ElementRef<HTMLDialogElement>;
+  @ViewChild('visor') visor!: ElementRef<HTMLDialogElement>;
+  /** Apunte abierto en su ficha de solo lectura, y foto ampliada. */
+  viendo = signal<Apunte | null>(null);
+  ampliada = signal<Adjunto | null>(null);
 
   temporadaId = signal<number | null>(null);
   apuntes = signal<Apunte[]>([]);
@@ -614,6 +1062,12 @@ export class Gastos {
     { valor: 'OTRO', nombre: 'Otro' },
   ];
   quien = signal<Quien>('COMERCIO');
+  readonly estados = ESTADOS_GASTO;
+  readonly autores: { valor: 'SOCIO' | 'OTRO'; nombre: string }[] = [
+    { valor: 'SOCIO', nombre: 'Socio' },
+    { valor: 'OTRO', nombre: 'Otra persona' },
+  ];
+  autor = signal<'SOCIO' | 'OTRO'>('SOCIO');
   /** Nombre que se está escribiendo para un comercio nuevo; null = se muestra el desplegable. */
   nuevoComercio = signal<string | null>(null);
   @ViewChild('campoComercio') set campoComercio(campo: ElementRef<HTMLInputElement> | undefined) {
@@ -625,6 +1079,7 @@ export class Gastos {
   query = signal('');
   tipo = signal<TipoApunte | ''>('');
   pago = signal<FormaPago | ''>('');
+  estado = signal<EstadoGasto | ''>('');
 
   abierto = signal(false);
   guardando = signal(false);
@@ -644,7 +1099,18 @@ export class Gastos {
         0,
       ) / 100;
     const todos = this.apuntes();
+    const gastos = (e: EstadoGasto) =>
+      suma(todos.filter((a) => a.tipo === 'GASTO' && a.estado === e));
+    const adelantado = gastos('ADELANTADO');
+    const porPagar = gastos('PENDIENTE_PAGO');
+    const porCargar = gastos('PENDIENTE_CARGO');
     return {
+      adelantado,
+      porPagar,
+      porCargar,
+      pendiente:
+        (Math.round(adelantado * 100) + Math.round(porPagar * 100) + Math.round(porCargar * 100)) /
+        100,
       abonos: suma(todos.filter((a) => a.tipo === 'ABONO')),
       gastos: suma(todos.filter((a) => a.tipo === 'GASTO')),
       efectivo: suma(
@@ -663,6 +1129,7 @@ export class Gastos {
       (a) =>
         (!this.tipo() || a.tipo === this.tipo()) &&
         (!this.pago() || a.formaPago === this.pago()) &&
+        (!this.estado() || (a.tipo === 'GASTO' && a.estado === this.estado())) &&
         `${a.titulo} ${a.descripcion ?? ''} ${this.nombre(a)}`.toLocaleLowerCase().includes(q),
     );
   });
@@ -671,6 +1138,13 @@ export class Gastos {
   fecha = fechaLarga;
   nombre = (a: Apunte) => a.socioNombre ?? a.comercio ?? a.contraparte ?? '';
   nombrePago = (p: FormaPago) => (p === 'EFECTIVO' ? 'Efectivo' : 'Transferencia');
+  nombreEstado = (e: EstadoGasto) => this.estados.find((x) => x.valor === e)?.nombre ?? e;
+  hechoPor = (a: Apunte) => a.hechoPorNombre ?? a.hechoPor;
+  /** Un adelanto necesita saber a quién devolvérselo. */
+  faltaAutor = () =>
+    this.draft.tipo === 'GASTO' &&
+    this.draft.estado === 'ADELANTADO' &&
+    !(this.autor() === 'SOCIO' ? this.draft.hechoPorSocioId : this.draft.hechoPor?.trim());
 
   constructor() {
     const id = inject(ActivatedRoute).snapshot.paramMap.get('temporada');
@@ -706,6 +1180,21 @@ export class Gastos {
     });
   }
 
+  ver(a: Apunte) {
+    this.viendo.set(a);
+    this.ficha.nativeElement.showModal();
+  }
+  editarDesdeFicha(a: Apunte) {
+    this.ficha.nativeElement.close();
+    this.editar(a);
+  }
+  ampliar(f: Adjunto) {
+    this.ampliada.set(f);
+    this.visor.nativeElement.showModal();
+  }
+  imagenes = (a: Apunte) => a.adjuntos.filter((f) => f.tipo?.startsWith('image/'));
+  documentos = (a: Apunte) => a.adjuntos.filter((f) => !f.tipo?.startsWith('image/'));
+
   nuevo(tipo: TipoApunte) {
     this.abrir(null, this.vacio(tipo), []);
   }
@@ -713,9 +1202,23 @@ export class Gastos {
   editar(a: Apunte) {
     const { tipo, fecha, titulo, descripcion, importe, formaPago, socioId, comercio, contraparte } =
       a;
+    const { estado, hechoPorSocioId, hechoPor } = a;
     this.abrir(
       a.id,
-      { tipo, fecha, titulo, descripcion, importe, formaPago, socioId, comercio, contraparte },
+      {
+        tipo,
+        fecha,
+        titulo,
+        descripcion,
+        importe,
+        formaPago,
+        socioId,
+        comercio,
+        contraparte,
+        estado,
+        hechoPorSocioId,
+        hechoPor,
+      },
       a.adjuntos,
     );
   }
@@ -735,6 +1238,7 @@ export class Gastos {
               ? 'COMERCIO'
               : 'SOCIO',
     );
+    this.autor.set(draft.hechoPor ? 'OTRO' : 'SOCIO');
     this.nuevoComercio.set(null);
     this.actuales.set(adjuntos);
     this.pendientes.set([]);
@@ -802,6 +1306,8 @@ export class Gastos {
           socioId: this.quien() === 'SOCIO' ? this.draft.socioId : null,
           comercio: this.quien() === 'COMERCIO' ? this.draft.comercio : null,
           contraparte: this.quien() === 'OTRO' ? this.draft.contraparte : null,
+          hechoPorSocioId: this.autor() === 'SOCIO' ? this.draft.hechoPorSocioId : null,
+          hechoPor: this.autor() === 'OTRO' ? this.draft.hechoPor?.trim() || null : null,
         }),
       );
       // Ya existe: si falla un archivo, reintentar no crea otro apunte ni repite los subidos.
@@ -854,6 +1360,9 @@ export class Gastos {
       socioId: null,
       comercio: null,
       contraparte: null,
+      estado: 'PAGADO',
+      hechoPorSocioId: null,
+      hechoPor: null,
     };
   }
 }

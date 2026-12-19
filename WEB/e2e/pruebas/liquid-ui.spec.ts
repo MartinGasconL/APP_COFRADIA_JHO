@@ -10,12 +10,10 @@ test('navegación inferior móvil y transición a escritorio @interfaz', async (
   await expect(dock.getByRole('link')).toHaveText(['Temporada actual', 'Inventario', 'Préstamos']);
   await dock.getByRole('link', { name: 'Inventario' }).click();
   await expect(page).toHaveURL(/\/administracion\/material\/inventario$/);
-  await dock.getByRole('link', { name: 'Préstamos' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/administracion\/material\/prestamos$/);
+  // Los préstamos son de una temporada: lleva a los de la actual
   await expect(dock.getByRole('link', { name: 'Préstamos' })).toHaveAttribute(
-    'aria-current',
-    'page',
+    'href',
+    '/administracion/temporadas/actual/prestamos',
   );
   await page.getByRole('button', { name: 'Abrir menú' }).click();
   await expect(dock).toBeHidden();

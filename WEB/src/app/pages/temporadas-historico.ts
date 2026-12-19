@@ -35,7 +35,7 @@ import { TemporadaResumen, TemporadaService, fechaLarga } from '../temporada.ser
             <tbody>
               @for (t of temporadas(); track t.id) {
                 <tr class="row-link" (click)="abrir(t)">
-                  <td>
+                  <td class="fila-titulo">
                     <a
                       [routerLink]="'/administracion/temporadas/' + t.id"
                       (click)="$event.stopPropagation()"
@@ -44,10 +44,14 @@ import { TemporadaResumen, TemporadaService, fechaLarga } from '../temporada.ser
                     @if (t.actual) {
                       <span class="status-pill" data-state="en curso">actual</span>
                     }
+                    <span class="fila-sub" aria-hidden="true"
+                      >{{ t.socios }} {{ t.socios === 1 ? 'socio' : 'socios' }} ·
+                      {{ fecha(t.fechaInicio) }} – {{ fecha(t.fechaFin) }}</span
+                    >
                   </td>
-                  <td data-label="Socios">{{ t.socios }}</td>
-                  <td data-label="Del">{{ fecha(t.fechaInicio) }}</td>
-                  <td data-label="al">{{ fecha(t.fechaFin) }}</td>
+                  <td class="solo-escritorio" data-label="Socios">{{ t.socios }}</td>
+                  <td class="solo-escritorio" data-label="Del">{{ fecha(t.fechaInicio) }}</td>
+                  <td class="solo-escritorio" data-label="al">{{ fecha(t.fechaFin) }}</td>
                   <td (click)="$event.stopPropagation()">
                     <span class="row-actions">
                       @if (confirmar() === t.id) {
@@ -118,13 +122,11 @@ import { TemporadaResumen, TemporadaService, fechaLarga } from '../temporada.ser
       .status-pill {
         margin-left: 8px;
       }
-      /* En el móvil: los socios en una línea y las fechas seguidas en la siguiente («Del … al …») */
       @media (max-width: 600px) {
-        .admin-table .row-link {
-          column-gap: 4px;
-        }
-        td[data-label='Socios'] {
-          flex: 1 0 100%;
+        .fila-titulo .status-pill {
+          padding: 1px 8px;
+          font-size: 12px;
+          vertical-align: 2px;
         }
       }
     `,

@@ -21,7 +21,8 @@ export const routes: Routes = [
       { path: 'administracion/material/inventario', loadComponent: () => import('./pages/inventario').then(m => m.Inventario), canActivate: [adminGuard] },
       { path: 'administracion/material/inventario/nuevo', data: { kind: 'materiales' }, loadComponent: () => import('./pages/admin-form').then(m => m.AdminForm), canActivate: [adminGuard] },
       { path: 'administracion/material/inventario/:id', data: { kind: 'materiales' }, loadComponent: () => import('./pages/admin-form').then(m => m.AdminForm), canActivate: [adminGuard] },
-      { path: 'administracion/material/prestamos', data: { kind: 'prestamos' }, loadComponent: () => import('./pages/admin-list').then(m => m.AdminList), canActivate: [adminGuard] },
+      // Los préstamos son de una temporada: la lista está en su pestaña (la antigua dirección lleva a la actual).
+      { path: 'administracion/material/prestamos', pathMatch: 'full', redirectTo: 'administracion/temporadas/actual/prestamos' },
       { path: 'administracion/material/prestamos/nuevo', data: { kind: 'prestamos' }, loadComponent: () => import('./pages/admin-form').then(m => m.AdminForm), canActivate: [adminGuard] },
       { path: 'administracion/material/prestamos/:id', data: { kind: 'prestamos' }, loadComponent: () => import('./pages/admin-form').then(m => m.AdminForm), canActivate: [adminGuard] },
       { path: 'administracion', pathMatch: 'full', redirectTo: 'administracion/canciones' },
@@ -37,6 +38,7 @@ export const routes: Routes = [
           { path: 'ensayos', data: { tipo: 'asistencia' }, loadComponent: () => import('./pages/ensayos-matriz').then(m => m.EnsayosMatriz) },
           { path: 'canciones', data: { tipo: 'canciones' }, loadComponent: () => import('./pages/ensayos-matriz').then(m => m.EnsayosMatriz) },
           { path: 'gastos', loadComponent: () => import('./pages/gastos').then(m => m.Gastos) },
+          { path: 'notas', loadComponent: () => import('./pages/notas-temporada').then(m => m.NotasTemporada) },
           { path: 'configuracion', loadComponent: () => import('./pages/temporada-form').then(m => m.TemporadaForm) },
         ],
       },

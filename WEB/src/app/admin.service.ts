@@ -27,9 +27,10 @@ export interface Socio {
   asignaciones: Asignacion[];
 }
 export type GrupoEdad = 'Adulto' | 'Infantil' | 'Cadete';
-export type EstadoArticulo = 'nuevo' | 'bueno' | 'regular' | 'dañado' | 'baja';
+/** «prestado» no se guarda: sale de los préstamos en curso. */
+export type EstadoArticulo = 'disponible' | 'roto' | 'descatalogado';
 export const GRUPOS: GrupoEdad[] = ['Adulto', 'Infantil', 'Cadete'];
-export const ESTADOS_ARTICULO: EstadoArticulo[] = ['nuevo', 'bueno', 'regular', 'dañado', 'baja'];
+export const ESTADOS_ARTICULO: EstadoArticulo[] = ['disponible', 'roto', 'descatalogado'];
 export interface Articulo {
   id: number;
   nombre: string;

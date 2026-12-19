@@ -1,3 +1,4 @@
+import { ElegirUbicacion } from './elegir-ubicacion';
 import { Component, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -18,12 +19,12 @@ import {
 } from '../admin.service';
 
 @Component({
-  imports: [FormsModule, RouterLink, PrestamoHitos],
+  imports: [ElegirUbicacion, FormsModule, RouterLink, PrestamoHitos],
   template: ` <section class="admin-workspace">
     <header class="admin-heading">
       <div>
-        <a [routerLink]="path">← Volver al listado</a>
-        <h1>{{ id ? 'Editar' : kind === 'materiales' ? 'Nueva' : 'Nuevo' }} {{ label }}</h1>
+        <a [routerLink]="listado()">← Volver al listado</a>
+        <h1>{{ titulo() }}</h1>
       </div>
       @if (id) {
         <button type="button" class="outline" (click)="remove()" [disabled]="saving()">
@@ -59,11 +60,6 @@ import {
       <form class="glass-panel admin-panel admin-form" #form="ngForm" (ngSubmit)="save(form)">
         @switch (kind) {
           @case ('socios') {
-            @if (id) {
-              <p>
-                Número de socio: <b>{{ id }}</b>
-              </p>
-            }
             <div class="admin-fields">
               <label
                 >Nombre<input name="nombre" [(ngModel)]="socio.nombre" required maxlength="150"
@@ -113,7 +109,7 @@ import {
             <h2>Asignaciones por temporada</h2>
             @for (a of socio.asignaciones; track $index; let i = $index) {
               <fieldset class="admin-line">
-                <legend>Asignación {{ i + 1 }}</legend>
+                <legend>Temporada {{ a.temporada }}</legend>
                 <div class="admin-fields">
                   <label
                     >Temporada<input
@@ -150,7 +146,7 @@ import {
                   >
                 </div>
                 <button type="button" class="outline" (click)="socio.asignaciones.splice(i, 1)">
-                  Quitar asignación {{ i + 1 }}
+                  Quitar temporada {{ a.temporada }}
                 </button>
               </fieldset>
             }
@@ -188,23 +184,19 @@ import {
               <label>Talla<input name="talla" [(ngModel)]="material.talla" maxlength="50" /></label>
               <label
                 >Estado de conservación<select name="estado" [(ngModel)]="material.estado">
-                  @for (s of ['nuevo', 'bueno', 'regular', 'dañado', 'baja']; track s) {
+                  @for (s of ['disponible', 'roto', 'descatalogado']; track s) {
                     <option>{{ s }}</option>
                   }
                 </select></label
               >
               <label
-                >Ubicación / Quién lo guarda<select
+                >Ubicación / Quién lo guarda
+                <app-elegir-ubicacion
                   name="ubicacion"
                   [(ngModel)]="material.ubicacion"
-                >
-                  <option [ngValue]="null">Sin especificar</option>
-                  <option value="" hidden>Sin especificar</option>
-                  @for (u of ubicaciones(); track u.id) {
-                    <option [value]="u.nombre">{{ u.nombre }}</option>
-                  }
-                </select></label
-              >
+                  etiqueta="Ubicación / Quién lo guarda"
+                  textoVacio="Sin especificar"
+              /></label>
             </div>
             @if (!articles().length) {
               <p>
@@ -233,7 +225,7 @@ import {
                   <option [ngValue]="0" disabled>Selecciona un socio</option>
                   @if (id && !hasSocio()) {
                     <option [ngValue]="prestamo.socioId">
-                      {{ prestamo.socioNombre || 'Socio #' + prestamo.socioId }} (baja)
+                      {{ prestamo.socioNombre || 'Socio' }} (baja)
                     </option>
                   }
                   @for (s of socios(); track s.numeroSocio) {
@@ -241,7 +233,7 @@ import {
                       [ngValue]="s.numeroSocio"
                       [disabled]="s.estado === 'baja' && s.numeroSocio !== prestamo.socioId"
                     >
-                      {{ s.nombre }} {{ s.apellidos }} · #{{ s.numeroSocio }}
+                      {{ s.nombre }} {{ s.apellidos }}
                     </option>
                   }
                 </select></label
@@ -258,7 +250,7 @@ import {
             <h2>Piezas del préstamo</h2>
             @for (l of prestamo.lineas; track $index; let i = $index) {
               <fieldset class="admin-line">
-                <legend>Pieza {{ i + 1 }}</legend>
+                <legend>{{ codigo(l.materialId) || 'Elige la pieza' }}</legend>
                 <div class="admin-fields">
                   <label
                     >Material<select
@@ -290,7 +282,7 @@ import {
                   (click)="prestamo.lineas.splice(i, 1); tocado = true; recalculate()"
                   [disabled]="!!l.fechaPrestamo"
                 >
-                  Quitar pieza {{ i + 1 }}
+                  Quitar {{ codigo(l.materialId) || 'esta pieza' }}
                 </button>
               </fieldset>
             }
@@ -334,7 +326,7 @@ import {
         <div class="admin-actions">
           <button class="primary-btn" [disabled]="form.invalid || saving() || !validSelection()">
             {{ saving() ? 'Guardando…' : 'Guardar' }}</button
-          ><a class="outline" [routerLink]="path">Cancelar</a>
+          ><a class="outline" [routerLink]="listado()">Cancelar</a>
         </div>
       </form>
       @if (kind !== 'materiales') {
@@ -355,6 +347,14 @@ import {
                 >Subir archivo<input
                   type="file"
                   accept=".pdf,.jpg,.jpeg,.png,.webp"
+                  (change)="upload($event)"
+                  [disabled]="uploading()"
+              /></label>
+              <label class="admin-camera solo-tactil"
+                >📷 Hacer foto<input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  capture="environment"
                   (change)="upload($event)"
                   [disabled]="uploading()"
               /></label>
@@ -391,6 +391,13 @@ export class AdminForm {
   kind = this.route.snapshot.data['kind'] as Kind;
   id = Number(this.route.snapshot.paramMap.get('id')) || null;
   path = paths[this.kind];
+  /** A dónde vuelve la ficha: los préstamos, a la pestaña de su temporada. */
+  listado() {
+    if (this.kind !== 'prestamos') return this.path;
+    const t =
+      this.prestamo.temporadaId || this.route.snapshot.queryParamMap.get('temporada') || 'actual';
+    return `/administracion/temporadas/${t}/prestamos`;
+  }
   label = this.kind === 'socios' ? 'socio' : this.kind === 'materiales' ? 'pieza' : 'préstamo';
   error = signal('');
   message = signal('');
@@ -432,7 +439,7 @@ export class AdminForm {
     articuloId: 0,
     grupoEdad: 'Adulto',
     talla: '',
-    estado: 'bueno',
+    estado: 'disponible',
     ubicacion: '',
     notas: '',
     prestado: false,
@@ -526,6 +533,17 @@ export class AdminForm {
     this.prestamo.lineas.push({ materialId: 0, fechaPrestamo: null, fechaDevolucion: null });
     this.tocado = true;
   }
+  codigo(id: number) {
+    return this.materials().find((m) => m.id === id)?.identificador;
+  }
+  titulo() {
+    if (this.kind === 'prestamos' && this.id && this.ready) {
+      const s = this.socios().find((x) => x.numeroSocio === this.prestamo.socioId);
+      const quien = s ? `${s.nombre} ${s.apellidos || ''}`.trim() : this.prestamo.socioNombre;
+      if (quien) return 'Préstamo de ' + quien;
+    }
+    return `${this.id ? 'Editar' : this.kind === 'materiales' ? 'Nueva' : 'Nuevo'} ${this.label}`;
+  }
   hasSocio() {
     return this.socios().some((s) => s.numeroSocio === this.prestamo.socioId);
   }
@@ -536,7 +554,7 @@ export class AdminForm {
     return (
       this.prestamo.lineas.some((l, i) => i !== index && l.materialId === m.id) ||
       (!this.originalMaterials.includes(m.id) &&
-        (m.prestado || ['dañado', 'baja'].includes(m.estado)))
+        (m.prestado || ['roto', 'descatalogado'].includes(m.estado)))
     );
   }
   suggested() {
@@ -614,7 +632,10 @@ export class AdminForm {
       this.saving.set(true);
       this.api
         .remove(this.kind, this.id)
-        .subscribe({ next: () => this.router.navigate([this.path]), error: (e) => this.fail(e) });
+        .subscribe({
+          next: () => this.router.navigateByUrl(this.listado()),
+          error: (e) => this.fail(e),
+        });
     }
   }
   loadAttachments() {

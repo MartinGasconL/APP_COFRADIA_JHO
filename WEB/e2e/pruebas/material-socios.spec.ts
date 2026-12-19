@@ -38,7 +38,7 @@ async function mockAdmin(page: Page) {
         prefijo: 'T',
         requiereFianza: true,
         grupoEdad: 'Adulto',
-        estado: 'bueno',
+        estado: 'disponible',
         conCodigo: true,
       },
       {
@@ -47,7 +47,7 @@ async function mockAdmin(page: Page) {
         prefijo: 'Cin',
         requiereFianza: false,
         grupoEdad: 'Infantil',
-        estado: 'dañado',
+        estado: 'roto',
         conCodigo: true,
       },
       {
@@ -56,7 +56,7 @@ async function mockAdmin(page: Page) {
         prefijo: 'CT',
         requiereFianza: false,
         grupoEdad: null,
-        estado: 'bueno',
+        estado: 'disponible',
         conCodigo: false,
       },
     ],
@@ -67,7 +67,7 @@ async function mockAdmin(page: Page) {
         articuloId: 1,
         grupoEdad: 'Adulto',
         talla: '',
-        estado: 'bueno',
+        estado: 'disponible',
         ubicacion: 'Rebeca',
         notas: '',
         prestado: false,
@@ -78,7 +78,7 @@ async function mockAdmin(page: Page) {
         articuloId: 2,
         grupoEdad: 'Infantil',
         talla: '',
-        estado: 'dañado',
+        estado: 'roto',
         ubicacion: '',
         notas: '',
         prestado: false,
@@ -250,7 +250,7 @@ test('Inventario: unidades con código y artículos por cantidad en una tabla @i
   await combo('Grupo').selectOption('Infantil');
   await expect(tabla.getByRole('button', { name: 'TA1', exact: true })).toHaveCount(0);
   await combo('Grupo').selectOption('');
-  await combo('Estado').selectOption('dañado');
+  await combo('Estado').selectOption('roto');
   await expect(tabla.getByRole('button', { name: 'CinI1', exact: true })).toBeVisible();
   await expect(tabla.getByRole('button', { name: 'TA1', exact: true })).toHaveCount(0);
   await combo('Estado').selectOption('');
@@ -327,7 +327,6 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       'material/inventario',
       'material/inventario/nuevo',
       'configuracion/catalogo',
-      'material/prestamos',
       'material/prestamos/1',
     ]) {
       await page.goto('/administracion/' + path);
@@ -408,7 +407,7 @@ test('Inventario: historial de un artículo, venta y borrado con iconos @interfa
     prefijo: 'E',
     requiereFianza: false,
     grupoEdad: null,
-    estado: 'nuevo',
+    estado: 'disponible',
     conCodigo: false,
   };
   const eventos: Record<string, unknown>[] = [
@@ -504,6 +503,17 @@ test('Inventario: historial de un artículo, venta y borrado con iconos @interfa
 });
 
 test('Préstamos: filtros por año y socio, e iconos centrados @interfaz', async ({ page }) => {
+  const temporada = {
+    id: 2,
+    anio: 2027,
+    fechaInicio: '2024-09-01',
+    fechaFin: '2027-04-30',
+    actual: true,
+    socios: 2,
+    dias: [],
+    canciones: [],
+  };
+  await page.route('**/api/v1/temporadas/**', (r) => r.fulfill({ json: temporada }));
   // Además del préstamo reservado de Ana, uno entregado en 2025 a Bea
   await page.route('**/api/v1/socios', (r) =>
     r.fulfill({
@@ -533,6 +543,7 @@ test('Préstamos: filtros por año y socio, e iconos centrados @interfaz', async
         {
           id: 1,
           socioId: 1,
+          temporadaId: 2,
           fechaPrestamo: null,
           estado: 'reservado',
           fianzaImporte: 0,
@@ -542,6 +553,7 @@ test('Préstamos: filtros por año y socio, e iconos centrados @interfaz', async
         {
           id: 2,
           socioId: 2,
+          temporadaId: 2,
           fechaPrestamo: '2025-03-10',
           estado: 'devuelto',
           fianzaImporte: 0,
@@ -551,8 +563,9 @@ test('Préstamos: filtros por año y socio, e iconos centrados @interfaz', async
       ],
     }),
   );
-  await page.goto('/administracion/material/prestamos');
-  const prestamo = (n: number) => page.getByRole('link', { name: `Préstamo #${n}`, exact: true });
+  await page.goto('/administracion/temporadas/2/prestamos');
+  const prestamo = (n: number) =>
+    page.getByRole('link', { name: n === 1 ? 'Ana Pérez' : 'Bea Gil', exact: true });
   await expect(prestamo(1)).toBeVisible();
   await expect(prestamo(2)).toBeVisible();
   await page.getByRole('combobox', { name: /^Año/ }).selectOption('2025');
@@ -570,12 +583,10 @@ test('Préstamos: filtros por año y socio, e iconos centrados @interfaz', async
   await page.getByRole('searchbox').fill('bea gil');
   await expect(prestamo(1)).toHaveCount(0);
   await expect(prestamo(2)).toBeVisible();
-  // En el móvil la ficha empieza por quién lo tiene, con el número debajo
-  await page.setViewportSize({ width: 390, height: 844 });
-  const quien = (await page.locator('.lista-quien').boundingBox())!;
-  expect(quien.y).toBeLessThan((await prestamo(2).boundingBox())!.y);
+  // Nada de números internos
+  await expect(page.getByRole('table')).not.toContainText('#');
   // El icono de editar (enlace) queda centrado como el de borrar (botón)
-  const editar = page.getByRole('link', { name: 'Editar Préstamo #2' });
+  const editar = page.getByRole('link', { name: /^Editar préstamo de Bea Gil/ });
   const caja = (await editar.boundingBox())!;
   const svg = (await editar.locator('svg').boundingBox())!;
   expect(caja.width).toBe(caja.height);

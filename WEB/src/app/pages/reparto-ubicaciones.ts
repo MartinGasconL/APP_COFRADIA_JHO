@@ -1,3 +1,4 @@
+import { ElegirUbicacion } from './elegir-ubicacion';
 import {
   Component,
   EventEmitter,
@@ -17,7 +18,7 @@ import { AdminService, CatalogoOpcion, RepartoUbicacion, today } from '../admin.
  */
 @Component({
   selector: 'app-reparto-ubicaciones',
-  imports: [FormsModule],
+  imports: [ElegirUbicacion, FormsModule],
   template: `<section aria-labelledby="reparto-titulo">
     <div class="rep-head">
       <h3 id="reparto-titulo">Ubicaciones</h3>
@@ -53,12 +54,14 @@ import { AdminService, CatalogoOpcion, RepartoUbicacion, today } from '../admin.
           </label>
           <label
             >A
-            <select name="destino" [(ngModel)]="destino" required>
-              <option [ngValue]="null">Elige ubicación…</option>
-              @for (u of destinos(); track u.id) {
-                <option [ngValue]="u.nombre">{{ u.nombre }}</option>
-              }
-            </select>
+            <app-elegir-ubicacion
+              name="destino"
+              [(ngModel)]="destino"
+              required
+              etiqueta="A"
+              textoVacio="Elige ubicación…"
+              [excluir]="origen"
+            />
           </label>
           <label
             >Cantidad (máx. {{ maximo() }})
@@ -90,10 +93,16 @@ import { AdminService, CatalogoOpcion, RepartoUbicacion, today } from '../admin.
     `
       .rep-head {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
+        gap: 10px 12px;
         margin-bottom: 12px;
+      }
+      /* Ni el título ni los botones se parten: si no caben juntos, los botones bajan de línea */
+      .rep-head h3,
+      .rep-head :is(button, label) {
+        white-space: nowrap;
       }
       h3 {
         margin: 0;
@@ -129,6 +138,14 @@ import { AdminService, CatalogoOpcion, RepartoUbicacion, today } from '../admin.
       }
       .rep-notas {
         grid-column: 1 / -1;
+      }
+      /* En el móvil el formulario va sin recuadro propio: ya está dentro de la tarjeta */
+      @media (max-width: 560px) {
+        .rep-form {
+          padding: 0;
+          border: 0;
+          background: none;
+        }
       }
     `,
   ],

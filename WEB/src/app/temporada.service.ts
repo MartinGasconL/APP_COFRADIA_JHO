@@ -27,6 +27,15 @@ export interface TemporadaPeticion {
   dias: string[];
   canciones: number[];
 }
+/** Nota de una temporada: algo a tener en cuenta para las próximas. */
+export interface NotaTemporada {
+  id: number;
+  temporadaId: number;
+  texto: string;
+  registradoPor: string | null;
+  registradoEn: string;
+  editadoEn: string | null;
+}
 export interface MatrizFila {
   id: number;
   nombre: string;
@@ -48,6 +57,19 @@ export class TemporadaService {
 
   /** Id de la temporada en curso, cuando ya se ha consultado. */
   readonly actualId = signal<number | null>(null);
+
+  notas(temporadaId: number) {
+    return this.http.get<NotaTemporada[]>(`${this.base}/${temporadaId}/notas`);
+  }
+  crearNota(temporadaId: number, texto: string) {
+    return this.http.post<NotaTemporada>(`${this.base}/${temporadaId}/notas`, { texto });
+  }
+  editarNota(id: number, texto: string) {
+    return this.http.put<NotaTemporada>(`${environment.apiBaseUrl}/api/v1/notas/${id}`, { texto });
+  }
+  borrarNota(id: number) {
+    return this.http.delete<void>(`${environment.apiBaseUrl}/api/v1/notas/${id}`);
+  }
 
   lista() {
     return this.http.get<TemporadaResumen[]>(this.base);

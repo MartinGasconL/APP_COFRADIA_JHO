@@ -29,6 +29,10 @@ async function mockGastos(page: Page) {
       contraparte: null,
       registradoPor: 'admin',
       adjuntos: [],
+      estado: 'PAGADO',
+      hechoPorSocioId: null,
+      hechoPorNombre: null,
+      hechoPor: null,
     },
     {
       id: 2,
@@ -43,7 +47,14 @@ async function mockGastos(page: Page) {
       comercio: 'Percusión Aragón',
       contraparte: null,
       registradoPor: 'admin',
-      adjuntos: [{ id: 90, nombre: 'factura.pdf', tipo: 'application/pdf' }],
+      adjuntos: [
+        { id: 90, nombre: 'factura.pdf', tipo: 'application/pdf' },
+        { id: 91, nombre: 'tique.jpg', tipo: 'image/jpeg' },
+      ],
+      estado: 'PENDIENTE_CARGO',
+      hechoPorSocioId: 10,
+      hechoPorNombre: 'Rebeca Ruiz',
+      hechoPor: null,
     },
   ];
   await page.route('**/api/v1/**', async (route) => {
@@ -204,7 +215,7 @@ test('gastos: editar quita el justificante al guardar, no antes @interfaz', asyn
   await dialogo.getByRole('button', { name: 'Quitar factura.pdf' }).click();
   await dialogo.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(fila).toContainText('−50,00 €');
-  await expect(fila.getByRole('link')).toHaveCount(0);
+  await expect(fila.getByRole('link', { name: 'factura.pdf' })).toHaveCount(0);
 });
 
 test('gastos: un abono es de un socio o de texto libre @interfaz', async ({ page }) => {
@@ -241,4 +252,77 @@ test('gastos: un abono es de un socio o de texto libre @interfaz', async ({ page
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
+});
+
+test('gastos: estado y quién lo hizo; lo pendiente, aparte @interfaz', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockGastos(page);
+  await page.goto('/administracion/temporadas/2/gastos');
+  const parches = page.getByRole('row').filter({ hasText: 'Parches de bombo' });
+  await expect(parches.locator('.gas-estado')).toHaveText('Pendiente de cargo');
+  await expect(parches).toContainText('Hecho por Rebeca Ruiz');
+  await expect(tarjeta(page, 'Pendiente')).toContainText('45,90 €');
+  await expect(tarjeta(page, 'Pendiente')).toContainText('Por cargar 45,90 €');
+  // Filtrar por estado
+  await page.getByRole('combobox', { name: /^Estado/ }).selectOption('PAGADO');
+  await expect(page.getByText('Parches de bombo')).toHaveCount(0);
+  await page.getByRole('combobox', { name: /^Estado/ }).selectOption('');
+
+  // Un adelanto exige decir quién lo adelantó
+  await page.getByRole('button', { name: 'Nuevo gasto' }).click();
+  const ventana = page.getByRole('dialog');
+  await ventana.getByRole('textbox', { name: 'Título' }).fill('Cuerdas');
+  await ventana.getByRole('spinbutton', { name: 'Importe (€)' }).fill('12');
+  await ventana.getByRole('combobox', { name: 'Comercio' }).selectOption('Percusión Aragón');
+  await ventana.getByRole('combobox', { name: 'Estado' }).selectOption('Adelantado');
+  await expect(ventana.getByText('Adelantado por')).toBeVisible();
+  const guardar = ventana.getByRole('button', { name: 'Guardar' });
+  await expect(guardar).toBeDisabled();
+  await ventana.getByText('Otra persona').click();
+  await ventana.getByRole('textbox', { name: 'Nombre de quien lo hizo' }).fill('Jaime');
+  const alta = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/apuntes'));
+  await guardar.click();
+  expect((await alta).postDataJSON()).toMatchObject({
+    estado: 'ADELANTADO',
+    hechoPor: 'Jaime',
+    hechoPorSocioId: null,
+  });
+  await expect(tarjeta(page, 'Pendiente')).toContainText('Por devolver 12,00 €');
+
+  // En un abono no se pregunta ni el estado ni quién lo hizo
+  await page.getByRole('button', { name: 'Nuevo abono' }).click();
+  await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Estado' })).toHaveCount(0);
+  await expect(page.getByRole('dialog').getByText('Hecho por')).toHaveCount(0);
+});
+
+test('gastos: ficha de solo lectura con las fotos en miniatura @interfaz', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockGastos(page);
+  await page.route('**/api/v1/adjuntos/91**', (r) =>
+    r.fulfill({ path: 'public/favicon.ico', contentType: 'image/png' }),
+  );
+  await page.goto('/administracion/temporadas/2/gastos');
+  // Tocar la fila abre la ficha
+  await page.getByRole('row').filter({ hasText: 'Parches de bombo' }).click();
+  const ficha = page.getByRole('dialog', { name: /Parches de bombo/ });
+  await expect(ficha).toBeVisible();
+  await expect(ficha).toContainText('−45,90 €');
+  await expect(ficha).toContainText('Percusión Aragón');
+  await expect(ficha).toContainText('Rebeca Ruiz');
+  await expect(ficha).toContainText('Pendiente de cargo');
+  // La foto, en miniatura; el PDF, como enlace
+  const mini = ficha.getByRole('button', { name: 'Ampliar foto tique.jpg' });
+  await expect(mini.locator('img')).toHaveAttribute('src', /adjuntos\/91\?ver=true$/);
+  await expect(ficha.getByRole('link', { name: 'factura.pdf' })).toHaveAttribute(
+    'href',
+    /adjuntos\/90\?ver=true$/,
+  );
+  await mini.click();
+  const visor = page.getByRole('dialog', { name: 'Foto ampliada' });
+  await expect(visor).toBeVisible();
+  await visor.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(visor).toBeHidden();
+  // Desde la ficha se pasa a editar
+  await ficha.getByRole('button', { name: 'Editar' }).click();
+  await expect(page.getByRole('heading', { name: 'Editar gasto' })).toBeVisible();
 });

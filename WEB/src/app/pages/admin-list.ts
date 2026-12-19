@@ -121,11 +121,11 @@ import { AdminService, Articulo, Kind, Material, Prestamo, Socio, paths } from '
         <p role="status">Cargando…</p>
       } @else {
         <div class="admin-table-wrap">
-          <table class="admin-table" [class.lista-prestamos]="kind === 'prestamos'">
+          <table class="admin-table">
             <thead>
               <tr>
                 <th>
-                  {{ kind === 'materiales' ? 'Pieza' : kind === 'socios' ? 'Socio' : 'Préstamo' }}
+                  {{ kind === 'materiales' ? 'Pieza' : 'Socio' }}
                 </th>
                 <th>
                   {{
@@ -133,7 +133,7 @@ import { AdminService, Articulo, Kind, Material, Prestamo, Socio, paths } from '
                       ? 'Artículo / Grupo'
                       : kind === 'socios'
                         ? 'Tipo / Alta'
-                        : 'Socio / Entrega'
+                        : 'Piezas / Entrega'
                   }}
                 </th>
                 <th>Estado</th>
@@ -143,7 +143,7 @@ import { AdminService, Articulo, Kind, Material, Prestamo, Socio, paths } from '
             <tbody>
               @for (row of filtered(); track row.id) {
                 <tr>
-                  <td>
+                  <td class="fila-titulo">
                     <a [routerLink]="path + '/' + row.id">
                       @if (kind === 'socios') {
                         <span class="avatar" aria-hidden="true">{{
@@ -152,15 +152,34 @@ import { AdminService, Articulo, Kind, Material, Prestamo, Socio, paths } from '
                       }
                       {{ row.name }}</a
                     >
-                  </td>
-                  <td class="lista-detalle">
-                    @if (row.who) {
-                      <span class="lista-quien">{{ row.who }}</span>
-                      <span class="lista-sep"> · </span>
+                    <span
+                      class="status-pill fila-estado"
+                      [attr.data-state]="row.state"
+                      aria-hidden="true"
+                      >{{ row.state }}</span
+                    >
+                    @if (row.refund) {
+                      <span
+                        class="status-pill fila-estado"
+                        data-state="pendiente"
+                        aria-hidden="true"
+                        >Devolver fianza</span
+                      >
                     }
+                    @if (row.deposit) {
+                      <span
+                        class="status-pill fila-estado"
+                        data-state="pendiente"
+                        aria-hidden="true"
+                        >Fianza pendiente</span
+                      >
+                    }
+                    <span class="fila-sub" aria-hidden="true">{{ row.detail }}</span>
+                  </td>
+                  <td class="solo-escritorio">
                     {{ row.detail }}
                   </td>
-                  <td>
+                  <td class="solo-escritorio">
                     <span class="status-pill" [attr.data-state]="row.state">{{ row.state }}</span>
                     @if (row.refund) {
                       <span class="status-pill" data-state="pendiente">Devolver fianza</span>
@@ -178,7 +197,7 @@ import { AdminService, Articulo, Kind, Material, Prestamo, Socio, paths } from '
                           (click)="removeRow(row)"
                           [disabled]="saving()"
                           title="Confirmar borrado"
-                          [attr.aria-label]="'Confirmar borrado de ' + row.name"
+                          [attr.aria-label]="'Confirmar borrado de ' + (row.label || row.name)"
                         >
                           <svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7" /></svg>
                         </button>
@@ -196,7 +215,7 @@ import { AdminService, Articulo, Kind, Material, Prestamo, Socio, paths } from '
                           class="icon-action"
                           [routerLink]="path + '/' + row.id"
                           title="Editar"
-                          [attr.aria-label]="'Editar ' + row.name"
+                          [attr.aria-label]="'Editar ' + (row.label || row.name)"
                           ><svg viewBox="0 0 24 24">
                             <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" /></svg
                         ></a>
@@ -205,7 +224,7 @@ import { AdminService, Articulo, Kind, Material, Prestamo, Socio, paths } from '
                           class="icon-action danger"
                           (click)="confirmRow.set(row.id)"
                           title="Borrar"
-                          [attr.aria-label]="'Borrar ' + row.name"
+                          [attr.aria-label]="'Borrar ' + (row.label || row.name)"
                         >
                           <svg viewBox="0 0 24 24">
                             <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
@@ -243,25 +262,6 @@ import { AdminService, Articulo, Kind, Material, Prestamo, Socio, paths } from '
         gap: 10px;
         align-items: center;
       }
-      @media (max-width: 600px) {
-        /* Préstamos: primero quién lo tiene; debajo, fecha, número y estado */
-        .lista-prestamos td.lista-detalle {
-          order: -1;
-          flex: 1 0 100%;
-        }
-        .lista-prestamos .lista-quien {
-          display: block;
-          font-size: 17px;
-          font-weight: 700;
-        }
-        .lista-prestamos .lista-sep {
-          display: none;
-        }
-        .lista-prestamos td:first-child:not([colspan]) {
-          flex: none;
-          font-size: 14px;
-        }
-      }
       .embedded-actions {
         justify-content: flex-end;
         margin-bottom: 16px;
@@ -297,14 +297,14 @@ export class AdminList {
     this.kind === 'socios'
       ? ['activo', 'baja']
       : this.kind === 'materiales'
-        ? ['disponible', 'prestado', 'nuevo', 'bueno', 'regular', 'dañado', 'baja']
+        ? ['disponible', 'prestado', 'roto', 'descatalogado']
         : ['reservado', 'en curso', 'devuelto'];
   rows = signal<
     {
       id: number;
       name: string;
-      /** Quién tiene el préstamo (en el móvil es el título de la ficha). */
-      who?: string;
+      /** Para los botones: con una persona en varios préstamos, las piezas los distinguen. */
+      label?: string;
       detail: string;
       state: string;
       condition?: string;
@@ -339,6 +339,7 @@ export class AdminList {
       rows: this.api.list<Socio | Material | Prestamo>(this.kind),
       articles: this.api.list<Articulo>('articulos'),
       socios: this.api.list<Socio>('socios'),
+      materials: this.kind === 'prestamos' ? this.api.list<Material>('materiales') : of([]),
       temporada: this.enTemporada
         ? this.temporadas
             .detalle(this.enTemporada === 'actual' ? 'actual' : Number(this.enTemporada))
@@ -369,7 +370,7 @@ export class AdminList {
               return {
                 id: s.numeroSocio,
                 name: `${s.nombre} ${s.apellidos || ''}`.trim(),
-                detail: `N.º ${s.numeroSocio} · ${s.tipoSocio || 'Sin tipo'} · Alta ${fechaLarga(s.fechaAlta)}`,
+                detail: `${s.tipoSocio || 'Sin tipo'} · Alta ${fechaLarga(s.fechaAlta)}`,
                 state: s.estado,
               };
             }
@@ -379,11 +380,7 @@ export class AdminList {
                 id: m.id,
                 name: m.identificador,
                 detail: `${data.articles.find((a) => a.id === m.articuloId)?.nombre || ''} · ${m.grupoEdad} ${m.talla || ''}`,
-                state: m.prestado
-                  ? 'prestado'
-                  : m.estado === 'baja' || m.estado === 'dañado'
-                    ? m.estado
-                    : 'disponible',
+                state: m.prestado ? 'prestado' : m.estado,
                 condition: m.estado,
                 article: m.articuloId,
                 group: m.grupoEdad,
@@ -391,13 +388,20 @@ export class AdminList {
             }
             const p = r as Prestamo;
             const s = data.socios.find((s) => s.numeroSocio === p.socioId);
+            const quien = s
+              ? `${s.nombre} ${s.apellidos || ''}`.trim()
+              : (p.socioNombre || 'Socio') + ' (baja)';
+            const piezas = p.lineas
+              .map((l) => data.materials.find((m) => m.id === l.materialId)?.identificador)
+              .filter(Boolean)
+              .join(', ');
             return {
               id: p.id,
-              name: `Préstamo #${p.id}`,
-              detail: p.fechaPrestamo ? fechaLarga(p.fechaPrestamo) : 'Sin entregar',
-              who: s
-                ? `${s.nombre} ${s.apellidos || ''}`.trim()
-                : (p.socioNombre || 'Socio #' + p.socioId) + ' (baja)',
+              name: quien,
+              label: `préstamo de ${quien}${piezas ? ` (${piezas})` : ''}`,
+              detail: [piezas, p.fechaPrestamo ? fechaLarga(p.fechaPrestamo) : 'Sin entregar']
+                .filter(Boolean)
+                .join(' · '),
               state: p.estado,
               deposit: !p.fianzaPagada && (p.fianzaImporte || 0) > 0,
               refund: p.estado === 'devuelto' && p.fianzaPagada && !p.fianzaDevuelta,
@@ -418,7 +422,7 @@ export class AdminList {
     const q = this.query.toLocaleLowerCase();
     return this.rows().filter(
       (r) =>
-        (r.name + ' ' + (r.who ?? '') + ' ' + r.detail).toLocaleLowerCase().includes(q) &&
+        (r.name + ' ' + r.detail).toLocaleLowerCase().includes(q) &&
         (!this.state || r.state === this.state || r.condition === this.state) &&
         (!this.article || r.article === Number(this.article)) &&
         (!this.group || r.group === this.group) &&
@@ -452,7 +456,7 @@ export class AdminList {
   pendingCount() {
     return this.rows().filter((r) => r.deposit).length;
   }
-  removeRow(row: { id: number; name: string }) {
+  removeRow(row: { id: number; name: string; label?: string }) {
     this.saving.set(true);
     this.api.remove(this.kind, row.id).subscribe({
       next: () => {
@@ -463,7 +467,7 @@ export class AdminList {
       error: (e) => {
         this.saving.set(false);
         this.confirmRow.set(null);
-        this.error.set(e.error?.detail || `No se pudo borrar ${row.name}`);
+        this.error.set(e.error?.detail || `No se pudo borrar ${row.label || row.name}`);
       },
     });
   }

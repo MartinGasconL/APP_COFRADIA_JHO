@@ -62,7 +62,7 @@ public class AdminService {
         if(id!=null && a.conCodigo && !conCodigo && materiales.findAll().stream().anyMatch(m -> m.articuloId.equals(a.id)))
             throw conflict("El artículo tiene unidades con código: no puede pasar a llevarse por cantidad");
         a.conCodigo=conCodigo; a.nombre=r.nombre().trim(); a.prefijo=r.prefijo(); a.requiereFianza=r.requiereFianza();
-        a.grupoEdad=r.grupoEdad()==null||r.grupoEdad().isBlank()?null:r.grupoEdad(); a.estado=r.estado()==null||r.estado().isBlank()?"bueno":r.estado();
+        a.grupoEdad=r.grupoEdad()==null||r.grupoEdad().isBlank()?null:r.grupoEdad(); a.estado=r.estado()==null||r.estado().isBlank()?"disponible":r.estado();
         return articulos.save(a);
     }
     public void deleteArticulo(Long id) {
@@ -90,7 +90,7 @@ public class AdminService {
             while(materiales.existsByIdentificadorIgnoreCaseAndIdNot(prefix+n,id==null?0L:id)) n++; code=prefix+n; }
         if(materiales.existsByIdentificadorIgnoreCaseAndIdNot(code,id==null?0L:id)) throw conflict("Ya existe la pieza "+code);
         m.identificador=code; m.articuloId=a.id; m.grupoEdad=r.grupoEdad(); m.talla=r.talla();
-        m.estado=r.estado()==null?"bueno":r.estado(); m.ubicacion=catalogos.optional("ubicaciones",r.ubicacion()); m.notas=r.notas();
+        m.estado=r.estado()==null?"disponible":r.estado(); m.ubicacion=catalogos.optional("ubicaciones",r.ubicacion()); m.notas=r.notas();
         var guardada=materiales.saveAndFlush(m);
         registrarCambio(guardada, antes);
         registrarUbicacion(guardada.id,antes==null?null:antes.get("Ubicación"),guardada.ubicacion,antes==null);
@@ -125,7 +125,7 @@ public class AdminService {
             // Una pieza que ya estaba conserva sus fechas; una nueva queda reservada hasta registrar su entrega.
             var x=p.lineas.stream().filter(old -> old.materialId.equals(m.id)).findFirst().orElse(null);
             if(x==null) {
-                if("dañado".equals(m.estado)||"baja".equals(m.estado)) throw conflict("La pieza "+m.identificador+" está "+m.estado+" y no se puede prestar");
+                if("roto".equals(m.estado)||"descatalogado".equals(m.estado)) throw conflict("La pieza "+m.identificador+" está "+m.estado+" y no se puede prestar");
                 x=new Linea(); x.materialId=m.id;
             }
             if(articulo(m.articuloId).requiereFianza) total=total.add(fianzaPorPieza);

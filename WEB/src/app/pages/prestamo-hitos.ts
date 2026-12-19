@@ -178,8 +178,17 @@ interface Paso {
                   ></textarea>
                 </label>
                 <div>
+                  <!-- Aparte del selector, que en Android solo abre la galería -->
+                  <label class="hito-subir solo-tactil"
+                    >📷 Hacer foto
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      capture="environment"
+                      (change)="elegir($event)"
+                  /></label>
                   <label class="hito-subir"
-                    >📷 Añadir fotos
+                    >Añadir fotos
                     <input
                       type="file"
                       multiple
@@ -304,7 +313,7 @@ interface Paso {
         font-weight: 400;
       }
       .hito-pista {
-        margin-left: 10px;
+        display: block;
       }
       .hito-dato {
         margin-top: 8px;
@@ -400,6 +409,7 @@ interface Paso {
         font-weight: 700;
       }
       .hito-subir {
+        margin: 0 8px 8px 0;
         position: relative;
         display: inline-flex !important;
         align-items: center;

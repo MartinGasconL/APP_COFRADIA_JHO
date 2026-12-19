@@ -95,6 +95,28 @@ class GastosApiTest {
     }
 
     @Test
+    void estadoYQuienLoHizo() throws Exception {
+        long socio = leer(enviar(post("/api/v1/socios"), Map.of("nombre", "Teresa", "apellidos", "Prueba", "asignaciones", List.of()))).get("numeroSocio").asLong();
+        // Sin estado: pagado. Sin quién lo hizo: vale, salvo si es un adelanto.
+        enviar(post(url()), gasto()).andExpect(status().isCreated()).andExpect(jsonPath("$.estado").value("PAGADO"))
+                .andExpect(jsonPath("$.hechoPorSocioId").doesNotExist());
+        enviar(post(url()), gasto("estado", "ADELANTADO")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Indica quién lo adelantó, para saber a quién devolvérselo."));
+        long adelanto = leer(enviar(post(url()), gasto("estado", "ADELANTADO", "hechoPorSocioId", socio)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.hechoPorNombre").value("Teresa Prueba"))).get("id").asLong();
+        enviar(post(url()), gasto("estado", "PENDIENTE_CARGO", "hechoPor", "  Jaime  ")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.hechoPor").value("Jaime"));
+        enviar(post(url()), gasto("estado", "PENDIENTE_PAGO", "hechoPorSocioId", socio, "hechoPor", "Jaime")).andExpect(status().isBadRequest());
+        enviar(post(url()), gasto("estado", "OTRO")).andExpect(status().isBadRequest());
+        // Al devolverle el dinero pasa a pagado y sigue constando quién lo adelantó
+        enviar(put("/api/v1/apuntes/" + adelanto), gasto("estado", "PAGADO", "hechoPorSocioId", socio)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("PAGADO")).andExpect(jsonPath("$.hechoPorSocioId").value(socio));
+        // Un abono siempre está pagado y no lleva quién lo hizo
+        enviar(post(url()), gasto("tipo", "ABONO", "estado", "PENDIENTE_PAGO", "hechoPor", "Jaime")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.estado").value("PAGADO")).andExpect(jsonPath("$.hechoPor").doesNotExist());
+    }
+
+    @Test
     void quienPagaOCobraEsUnSocioUnComercioOTextoLibre() throws Exception {
         String nombre = "Música " + System.nanoTime();
         long comercio = leer(enviar(post("/api/v1/catalogos/comercios"), Map.of("nombre", nombre)).andExpect(status().isCreated())).get("id").asLong();

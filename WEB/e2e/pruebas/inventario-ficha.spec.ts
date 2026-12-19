@@ -7,7 +7,7 @@ const escudo = {
   prefijo: 'EG',
   requiereFianza: false,
   grupoEdad: null,
-  estado: 'bueno',
+  estado: 'disponible',
   conCodigo: false,
 };
 const tambor = {
@@ -23,7 +23,7 @@ const unidad = {
   articuloId: 1,
   grupoEdad: 'Adulto',
   talla: null,
-  estado: 'bueno',
+  estado: 'disponible',
   ubicacion: 'Rebeca',
   notas: null,
   prestado: false,
@@ -46,6 +46,7 @@ async function mockInventario(page: Page) {
   const eventos: Record<string, unknown>[] = [];
   const subidas: string[] = [];
   const borradas: number[] = [];
+  const altas: string[] = [];
   const resumen = (a: typeof escudo) => ({
     ...a,
     existencias: a.conCodigo ? 0 : 7,
@@ -57,6 +58,13 @@ async function mockInventario(page: Page) {
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname.replace(/.*\/api\/v1\//, '');
     const method = route.request().method();
+    if (path === 'catalogos/ubicaciones' && method === 'POST') {
+      altas.push(route.request().postDataJSON().nombre);
+      return route.fulfill({
+        status: 201,
+        json: { id: 10 + altas.length, nombre: route.request().postDataJSON().nombre },
+      });
+    }
     if (path === 'catalogos/ubicaciones')
       return route.fulfill({
         json: [
@@ -177,6 +185,48 @@ test('artículo: «Cambiar ubicación» mueve solo la cantidad indicada @interfa
   await expect(page.getByRole('row').filter({ hasText: 'Escudo grande' })).toContainText(
     'Martín (5), Rebeca (2)',
   );
+});
+
+test('cambiar ubicación: se añade una casa nueva sin salir del formulario @interfaz', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const puestas = await mockInventario(page);
+  await page.goto('/administracion/material/inventario');
+  await page.getByRole('table').getByRole('button', { name: 'Escudo grande', exact: true }).click();
+  const bloque = page
+    .getByRole('dialog', { name: 'Escudo grande' })
+    .getByRole('region', { name: 'Ubicaciones' });
+  await bloque.getByRole('button', { name: 'Cambiar ubicación' }).click();
+  // El origen no se ofrece como destino
+  const destino = bloque.getByRole('combobox', { name: 'A', exact: true });
+  await expect(destino.locator('option')).toHaveText([
+    '+ Nueva ubicación…',
+    'Elige ubicación…',
+    'Rebeca',
+    'Jaime',
+  ]);
+  await destino.selectOption('+ Nueva ubicación…');
+  const nombre = bloque.getByRole('textbox', { name: 'Nombre de la nueva ubicación' });
+  await expect(nombre).toBeFocused();
+  // Escape vuelve al desplegable sin cerrar nada
+  await nombre.press('Escape');
+  await expect(destino).toHaveValue('');
+  await destino.selectOption('+ Nueva ubicación…');
+  await nombre.fill('Casa de Lucía');
+  await nombre.press('Enter');
+  // Queda elegida y el formulario sigue abierto con lo escrito
+  await expect(destino).toHaveValue('Casa de Lucía');
+  await bloque.getByRole('spinbutton', { name: 'Cantidad (máx. 7)' }).fill('3');
+  await bloque.getByRole('button', { name: 'Mover' }).click();
+  await expect(bloque.getByRole('listitem')).toHaveText(['Martín4', 'Casa de Lucía3']);
+  expect(puestas[0]).toMatchObject({ ubicacion: 'Martín', ubicacionDestino: 'Casa de Lucía' });
+  // Escribir una que ya existe la elige, sin repetirla
+  await bloque.getByRole('button', { name: 'Cambiar ubicación' }).click();
+  await destino.selectOption('+ Nueva ubicación…');
+  await bloque.getByRole('textbox', { name: 'Nombre de la nueva ubicación' }).fill('rebeca');
+  await bloque.getByRole('button', { name: 'Guardar ubicación' }).click();
+  await expect(destino).toHaveValue('Rebeca');
 });
 
 test('unidad con código: su ficha muestra el rastro de ubicaciones @interfaz', async ({ page }) => {

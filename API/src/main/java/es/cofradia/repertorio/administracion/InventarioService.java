@@ -87,12 +87,12 @@ public class InventarioService {
         List<Evento> eventos = new ArrayList<>();
         for (Movimiento m : movs) {
             BigDecimal total = m.importeUnitario == null ? null : m.importeUnitario.multiply(BigDecimal.valueOf(m.cantidad));
-            String quien = m.socioId != null ? nombres.getOrDefault(m.socioId, "Socio n.º " + m.socioId) : m.contraparte;
+            String quien = m.socioId != null ? nombres.getOrDefault(m.socioId, "Socio dado de baja") : m.contraparte;
             eventos.add(new Evento(m.fecha, m.tipo.name(), m.cantidad, m.importeUnitario, total, quien, null, null,
                     m.notas, m.id, m.registradoPor, m.ubicacion, m.ubicacionDestino));
         }
         for (Prestamo p : prestamos.findAll()) {
-            String socio = nombres.getOrDefault(p.socioId, "Socio n.º " + p.socioId);
+            String socio = nombres.getOrDefault(p.socioId, "Socio dado de baja");
             for (Linea l : p.lineas) {
                 Material pieza = piezaPorId.get(l.materialId);
                 if (pieza == null) continue;
@@ -122,7 +122,7 @@ public class InventarioService {
                     c.detalle, null, c.registradoPor));
         }
         for (Prestamo p : prestamos.findAll()) {
-            String socio = nombres.getOrDefault(p.socioId, "Socio n.º " + p.socioId);
+            String socio = nombres.getOrDefault(p.socioId, "Socio dado de baja");
             for (Linea l : p.lineas) {
                 if (!materialId.equals(l.materialId)) continue;
                 if (l.fechaPrestamo != null) eventos.add(new Evento(l.fechaPrestamo, "PRESTAMO", 1, null, null, socio,
@@ -200,7 +200,7 @@ public class InventarioService {
     private Resumen resumen(Articulo a, List<Movimiento> movs, List<Material> piezas, Set<Long> prestadas) {
         int existencias = movs.stream().mapToInt(Movimiento::delta).sum();
         LocalDate ultimo = movs.stream().map(m -> m.fecha).max(Comparator.naturalOrder()).orElse(null);
-        long activas = piezas.stream().filter(p -> !"baja".equals(p.estado)).count();
+        long activas = piezas.stream().filter(p -> !"descatalogado".equals(p.estado)).count();
         long fuera = piezas.stream().filter(p -> prestadas.contains(p.id)).count();
         return new Resumen(a.id, a.nombre, a.prefijo, a.requiereFianza, a.conCodigo, a.grupoEdad, a.estado,
                 reparto(movs), existencias, activas, fuera, ultimo);

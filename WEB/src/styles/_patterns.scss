@@ -53,14 +53,21 @@
   [data-state='activo'],
   [data-state='disponible'],
   [data-state='devuelto'],
-  [data-state='pagada']
+  [data-state='pagada'],
+  [data-state='Pagado']
 ) {
   color: var(--status-success);
 }
-.status-pill:is([data-state='reservado'], [data-state='en curso'], [data-state='prestado']) {
+.status-pill:is(
+  [data-state='reservado'],
+  [data-state='en curso'],
+  [data-state='prestado'],
+  [data-state='Adelantado'],
+  [data-state='Pendiente de cargo']
+) {
   color: var(--status-warning);
 }
-.status-pill:is([data-state='dañado'], [data-state='pendiente']) {
+.status-pill:is([data-state='roto'], [data-state='pendiente'], [data-state='Pendiente de pago']) {
   color: var(--status-danger);
 }
 .avatar {
@@ -364,6 +371,13 @@
   cursor: default;
 }
 
+// «Hacer foto» abre la cámara: solo tiene sentido en móvil y tableta (en el ordenador abriría otra vez los archivos).
+@media not all and (hover: none) and (pointer: coarse) {
+  :root .solo-tactil.solo-tactil {
+    display: none !important;
+  }
+}
+
 // Historial de inventario
 .inv-timeline {
   display: grid;
@@ -478,4 +492,54 @@
   justify-content: flex-end;
   gap: 10px;
   margin-top: 20px;
+}
+
+// Listas en el móvil, como la del inventario: el título (con su estado al lado) en la primera
+// línea y el resto de datos en una línea secundaria. En escritorio se ve la tabla con columnas.
+.fila-estado,
+.fila-sub {
+  display: none;
+}
+@media (max-width: 600px) {
+  .admin-table td.solo-escritorio {
+    display: none;
+  }
+  .admin-table td.fila-titulo {
+    flex: 1 1 100%;
+    min-width: 0;
+    color: var(--color-brand);
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+  .admin-table td.fila-titulo > a {
+    color: inherit;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .admin-table .fila-estado {
+    display: inline-flex;
+    margin-left: 8px;
+    padding: 1px 8px;
+    font-size: 12px;
+    vertical-align: 2px;
+  }
+  .admin-table .fila-estado + .fila-estado {
+    margin-left: 4px;
+  }
+  .admin-table .fila-sub {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.4;
+  }
+  .admin-table td.fila-titulo .avatar {
+    width: 28px;
+    height: 28px;
+    margin-right: 8px;
+    font-size: 11px;
+    vertical-align: 1px;
+  }
 }

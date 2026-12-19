@@ -11,10 +11,10 @@ public class AdminDto {
         @Size(max=100) String tipoSocio, @Pattern(regexp="activo|baja") String estado,
         LocalDate fechaAlta, @Size(max=10000) String notas, LocalDate fechaFirma, @NotNull @Valid List<@NotNull AsignacionRequest> asignaciones) {}
     public record ArticuloRequest(@NotBlank @Size(max=100) String nombre, @NotBlank @Pattern(regexp="[A-Za-z]{1,10}") String prefijo, boolean requiereFianza,
-        @Pattern(regexp="Adulto|Infantil|Cadete") String grupoEdad, @Pattern(regexp="nuevo|bueno|regular|dañado|baja") String estado, Boolean conCodigo) {}
+        @Pattern(regexp="Adulto|Infantil|Cadete") String grupoEdad, @Pattern(regexp="disponible|roto|descatalogado") String estado, Boolean conCodigo) {}
     public record MaterialRequest(@Size(max=50) String identificador, @NotNull Long articuloId,
         @NotNull @Pattern(regexp="Adulto|Infantil|Cadete") String grupoEdad, @Size(max=50) String talla,
-        @Pattern(regexp="nuevo|bueno|regular|dañado|baja") String estado, @Size(max=255) String ubicacion, @Size(max=10000) String notas) {}
+        @Pattern(regexp="disponible|roto|descatalogado") String estado, @Size(max=255) String ubicacion, @Size(max=10000) String notas) {}
     public record LineaRequest(@NotNull Long materialId) {}
     /** Sin fechas ni estado de la fianza: eso se registra con los hitos (HitoService). */
     public record PrestamoRequest(@NotNull Long socioId, Long temporadaId,

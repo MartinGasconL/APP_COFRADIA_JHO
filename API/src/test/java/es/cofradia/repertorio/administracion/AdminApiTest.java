@@ -166,7 +166,7 @@ class AdminApiTest {
         } finally { pool.shutdownNow(); }
     }
     @Test void damagedAndRetiredPiecesCannotBeLent() throws Exception {
-        for(String state:List.of("dañado","baja")) {
+        for(String state:List.of("roto","descatalogado")) {
             mvc.perform(put("/api/v1/materiales/"+material).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("articuloId",article,"grupoEdad","Adulto","estado",state)))).andExpect(status().isOk());
             mvc.perform(post("/api/v1/prestamos").contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(loan()))).andExpect(status().isConflict());
         }

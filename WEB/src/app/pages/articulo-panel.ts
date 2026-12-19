@@ -1,4 +1,6 @@
+import { ElegirUbicacion } from './elegir-ubicacion';
 import { Component, EventEmitter, Input, OnChanges, Output, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { RepartoUbicaciones } from './reparto-ubicaciones';
@@ -41,7 +43,7 @@ const VACIO: Borrador = {
   prefijo: '',
   requiereFianza: false,
   grupoEdad: null,
-  estado: 'bueno',
+  estado: 'disponible',
   conCodigo: false,
 };
 
@@ -53,8 +55,29 @@ const VACIO: Borrador = {
  */
 @Component({
   selector: 'app-articulo-panel',
-  imports: [FormsModule, RouterLink, RepartoUbicaciones, FotosArticulo],
+  imports: [
+    ElegirUbicacion,
+    NgTemplateOutlet,
+    FormsModule,
+    RouterLink,
+    RepartoUbicaciones,
+    FotosArticulo,
+  ],
   template: `
+    <ng-template #cifras let-h>
+      <div class="ap-stats" role="group" aria-label="Cifras">
+        <div>
+          <span>Existencias</span><strong>{{ h.articulo.existencias }}</strong>
+        </div>
+        <div>
+          <span>Compras</span><strong>{{ eur(h.totalCompras) }}</strong>
+        </div>
+        <div>
+          <span>Ventas</span><strong>{{ eur(h.totalVentas) }}</strong>
+        </div>
+      </div>
+    </ng-template>
+
     @if (editing()) {
       <form class="ap-head" (ngSubmit)="guardar()" #af="ngForm">
         <div class="ap-fields">
@@ -130,42 +153,15 @@ const VACIO: Borrador = {
         </div>
       </form>
     } @else if (data(); as h) {
-      <header class="ap-head">
-        <div class="ap-fields">
+      <header class="ap-cab">
+        <div>
           <p class="eyebrow">Artículo</p>
-          <h2 id="articulo-dialog-title">{{ h.articulo.nombre }}</h2>
-          <dl class="ap-info">
-            <div>
-              <dt>Grupo de edad</dt>
-              <dd>{{ h.articulo.grupoEdad || 'Sin grupo' }}</dd>
-            </div>
-            <div>
-              <dt>Estado</dt>
-              <dd>
-                <span class="status-pill" [attr.data-state]="h.articulo.estado">{{
-                  h.articulo.estado
-                }}</span>
-              </dd>
-            </div>
-            <div>
-              <dt>Prefijo</dt>
-              <dd>{{ h.articulo.prefijo }}</dd>
-            </div>
-            <div>
-              <dt>Fianza al prestarlo</dt>
-              <dd>{{ h.articulo.requiereFianza ? 'Sí' : 'No' }}</dd>
-            </div>
-            <div>
-              <dt>Se lleva</dt>
-              <dd>
-                {{
-                  h.articulo.conCodigo
-                    ? 'Por código (' + h.articulo.piezas + ' unidades)'
-                    : 'Por cantidad'
-                }}
-              </dd>
-            </div>
-          </dl>
+          <h2 id="articulo-dialog-title">
+            {{ h.articulo.nombre }}
+            <span class="status-pill" [attr.data-state]="h.articulo.estado">{{
+              h.articulo.estado
+            }}</span>
+          </h2>
         </div>
         <div class="ap-buttons">
           <button type="button" class="primary-btn" (click)="editar()">Editar</button>
@@ -180,6 +176,36 @@ const VACIO: Borrador = {
           </button>
         </div>
       </header>
+      @if (!h.articulo.conCodigo) {
+        <ng-container [ngTemplateOutlet]="cifras" [ngTemplateOutletContext]="{ $implicit: h }" />
+      }
+      <section class="ap-card" aria-labelledby="ap-datos">
+        <h3 id="ap-datos">Datos</h3>
+        <dl class="ap-info">
+          <div>
+            <dt>Grupo de edad</dt>
+            <dd>{{ h.articulo.grupoEdad || 'Sin grupo' }}</dd>
+          </div>
+          <div>
+            <dt>Prefijo</dt>
+            <dd>{{ h.articulo.prefijo }}</dd>
+          </div>
+          <div>
+            <dt>Fianza al prestarlo</dt>
+            <dd>{{ h.articulo.requiereFianza ? 'Sí' : 'No' }}</dd>
+          </div>
+          <div>
+            <dt>Se lleva</dt>
+            <dd>
+              {{
+                h.articulo.conCodigo
+                  ? 'Por código (' + h.articulo.piezas + ' unidades)'
+                  : 'Por cantidad'
+              }}
+            </dd>
+          </div>
+        </dl>
+      </section>
     }
 
     @if (error()) {
@@ -196,17 +222,9 @@ const VACIO: Borrador = {
         propio histórico.
       </p>
     } @else if (data(); as h) {
-      <div class="ap-stats">
-        <div>
-          <span>Existencias</span><strong>{{ h.articulo.existencias }}</strong>
-        </div>
-        <div>
-          <span>Compras</span><strong>{{ eur(h.totalCompras) }}</strong>
-        </div>
-        <div>
-          <span>Ventas</span><strong>{{ eur(h.totalVentas) }}</strong>
-        </div>
-      </div>
+      @if (editing()) {
+        <ng-container [ngTemplateOutlet]="cifras" [ngTemplateOutletContext]="{ $implicit: h }" />
+      }
 
       <app-reparto-ubicaciones
         [articuloId]="h.articulo.id"
@@ -247,20 +265,21 @@ const VACIO: Borrador = {
               /></label>
               <label
                 >{{ esSalida() ? 'Sale de' : 'Entra en' }}
-                <select name="ubicacionMov" [(ngModel)]="nuevo.ubicacion">
-                  @if (esSalida()) {
+                @if (esSalida()) {
+                  <select name="ubicacionMov" [(ngModel)]="nuevo.ubicacion">
                     @for (r of h.articulo.ubicaciones; track r.ubicacion) {
                       <option [ngValue]="r.ubicacion">
                         {{ r.ubicacion || 'Sin ubicación' }} ({{ r.cantidad }})
                       </option>
                     }
-                  } @else {
-                    <option [ngValue]="null">Sin ubicación</option>
-                    @for (u of ubicaciones(); track u.id) {
-                      <option [ngValue]="u.nombre">{{ u.nombre }}</option>
-                    }
-                  }
-                </select>
+                  </select>
+                } @else {
+                  <app-elegir-ubicacion
+                    name="ubicacionMov"
+                    [(ngModel)]="nuevo.ubicacion"
+                    etiqueta="Entra en"
+                  />
+                }
               </label>
               @if (nuevo.tipo === 'COMPRA' || nuevo.tipo === 'VENTA') {
                 <label
@@ -350,7 +369,7 @@ const VACIO: Borrador = {
                     <a
                       [routerLink]="'/administracion/material/prestamos/' + e.prestamoId"
                       (click)="closed.emit()"
-                      >Préstamo #{{ e.prestamoId }}</a
+                      >Ver préstamo</a
                     >
                   }
                   @if (e.registradoPor) {
@@ -449,45 +468,93 @@ const VACIO: Borrador = {
         gap: 12px;
         align-items: end;
       }
+      /* Cabecera de la ficha: nombre y acciones en una línea, a la vista también al bajar */
+      .ap-cab {
+        position: sticky;
+        top: -24px; /* el relleno de la ventana */
+        z-index: 3;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: -24px -24px 0;
+        padding: 16px 16px 12px 24px;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface-solid);
+      }
+      .ap-cab > div:first-child {
+        flex: 1;
+        min-width: 0;
+      }
+      .ap-cab .eyebrow {
+        margin: 0;
+      }
+      .ap-cab h2 {
+        margin: 0;
+        font-size: clamp(20px, 3vw, 26px);
+        line-height: 1.2;
+        overflow-wrap: anywhere;
+      }
+      .ap-cab h2 .status-pill {
+        margin-left: 6px;
+        vertical-align: 4px;
+        font-size: 12px;
+      }
+      /* Cada bloque de la ficha, en su tarjeta, como las cifras */
+      .ap-card,
+      app-fotos-articulo,
+      app-reparto-ubicaciones,
+      .ap-section {
+        padding: 16px 18px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-control);
+        background: var(--surface-soft);
+      }
+      .ap-card h3 {
+        margin: 0 0 12px;
+        font-size: 16px;
+      }
       .ap-info {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
-        gap: 10px 16px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px 20px;
         margin: 0;
       }
       .ap-info dt {
         color: var(--muted);
         font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
       }
       .ap-info dd {
-        margin: 2px 0 0;
+        margin: 4px 0 0;
+        font-size: 16px;
         font-weight: 600;
-      }
-      .ap-buttons {
-        display: flex;
-        align-items: center;
-        gap: 10px;
       }
       .ap-stats {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 10px;
+        gap: 12px;
       }
       .ap-stats > div {
-        padding: 12px 14px;
+        display: grid;
+        gap: 6px;
+        padding: 16px 18px;
         border: 1px solid var(--border);
-        border-radius: 16px;
-        background: #fffdf8b3;
+        border-radius: var(--radius-control);
+        background: var(--surface-soft);
       }
       .ap-stats span {
-        display: block;
         color: var(--muted);
         font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
       }
       .ap-stats strong {
-        display: block;
-        margin-top: 2px;
-        font-size: 20px;
+        font-size: 26px;
+        line-height: 1.1;
+        white-space: nowrap;
       }
       .ap-section h3 {
         margin: 0 0 12px;
@@ -543,8 +610,28 @@ const VACIO: Borrador = {
         gap: 10px;
       }
       @media (max-width: 560px) {
+        /* Las cifras, una por fila: etiqueta a la izquierda y número a la derecha */
         .ap-stats {
-          grid-template-columns: 1fr 1fr;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 8px;
+        }
+        .ap-stats > div {
+          grid-template-columns: minmax(0, 1fr) auto;
+          align-items: center;
+          gap: 12px;
+          padding: 12px 14px;
+        }
+        .ap-stats strong {
+          font-size: 20px;
+        }
+        .ap-info {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .ap-card,
+        app-fotos-articulo,
+        app-reparto-ubicaciones,
+        .ap-section {
+          padding: 14px;
         }
       }
     `,

@@ -1,3 +1,4 @@
+import { ElegirUbicacion } from './elegir-ubicacion';
 import { Component, EventEmitter, Input, OnChanges, Output, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -43,7 +44,7 @@ interface Borrador {
  */
 @Component({
   selector: 'app-unidad-panel',
-  imports: [FormsModule, RouterLink, RastroUbicaciones, FotosArticulo],
+  imports: [ElegirUbicacion, FormsModule, RouterLink, RastroUbicaciones, FotosArticulo],
   template: `
     @if (editing()) {
       <form class="up-head" (ngSubmit)="guardar()" #uf="ngForm">
@@ -94,12 +95,12 @@ interface Borrador {
             </label>
             <label
               >Ubicación
-              <select name="ubicacion" [(ngModel)]="draft.ubicacion">
-                <option value="">Sin ubicación</option>
-                @for (u of ubicaciones(); track u.id) {
-                  <option [ngValue]="u.nombre">{{ u.nombre }}</option>
-                }
-              </select>
+              <app-elegir-ubicacion
+                name="ubicacion"
+                [(ngModel)]="draft.ubicacion"
+                etiqueta="Ubicación"
+                vacio=""
+              />
             </label>
             <label class="up-wide"
               >Notas<input name="notas" [(ngModel)]="draft.notas" maxlength="10000"
@@ -200,7 +201,7 @@ interface Borrador {
                     <a
                       [routerLink]="'/administracion/material/prestamos/' + e.prestamoId"
                       (click)="closed.emit()"
-                      >Préstamo #{{ e.prestamoId }}</a
+                      >Ver préstamo</a
                     >
                   }
                   @if (e.registradoPor) {
@@ -417,7 +418,7 @@ export class UnidadPanel implements OnChanges {
       identificador: '',
       grupoEdad: 'Adulto',
       talla: '',
-      estado: 'bueno',
+      estado: 'disponible',
       ubicacion: '',
       notas: '',
     };

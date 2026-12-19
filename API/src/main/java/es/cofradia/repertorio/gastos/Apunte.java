@@ -10,6 +10,8 @@ import java.time.LocalDateTime;
 public class Apunte {
     public enum Tipo { GASTO, ABONO }
     public enum FormaPago { EFECTIVO, TRANSFERENCIA }
+    /** Adelantado: alguien lo pagó de su bolsillo. Pendiente de cargo: el comercio lo cobrará de la cuenta. */
+    public enum Estado { ADELANTADO, PAGADO, PENDIENTE_PAGO, PENDIENTE_CARGO }
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) public Long id;
     @Column(name="temporada_id", nullable=false) public Long temporadaId;
@@ -24,6 +26,10 @@ public class Apunte {
     @Column(name="socio_id") public Long socioId;
     @Column(length=100) public String comercio;
     @Column(length=150) public String contraparte;
+    @Enumerated(EnumType.STRING) @Column(nullable=false, length=20) public Estado estado = Estado.PAGADO;
+    /** Quién hizo el gasto: un socio o un nombre escrito (como mucho uno de los dos). */
+    @Column(name="hecho_por_socio_id") public Long hechoPorSocioId;
+    @Column(name="hecho_por", length=150) public String hechoPor;
     @Column(name="registrado_por", length=80) public String registradoPor;
     @Column(name="registrado_en", nullable=false) public LocalDateTime registradoEn;
 }

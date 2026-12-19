@@ -19,11 +19,12 @@ import java.util.stream.Collectors;
 public class GastosService {
 
     public record Peticion(Apunte.Tipo tipo, LocalDate fecha, String titulo, String descripcion, BigDecimal importe,
-                           Apunte.FormaPago formaPago, Long socioId, String comercio, String contraparte) {}
+                           Apunte.FormaPago formaPago, Long socioId, String comercio, String contraparte,
+                           Apunte.Estado estado, Long hechoPorSocioId, String hechoPor) {}
 
     public record Vista(Long id, Apunte.Tipo tipo, LocalDate fecha, String titulo, String descripcion, BigDecimal importe,
                         Apunte.FormaPago formaPago, Long socioId, String socioNombre, String comercio, String contraparte, String registradoPor,
-                        List<Adjunto> adjuntos) {}
+                        List<Adjunto> adjuntos, Apunte.Estado estado, Long hechoPorSocioId, String hechoPorNombre, String hechoPor) {}
 
     private static final BigDecimal MAXIMO = new BigDecimal("99999999.99");
 
@@ -95,6 +96,19 @@ public class GastosService {
         if (socio != null && !socio.equals(a.socioId)) {
             socios.findById(socio).filter(s -> !s.deleted).orElseThrow(() -> bad("El socio no existe."));
         }
+        // Quién lo hizo y su estado: solo en los gastos; un abono es dinero que ya ha entrado.
+        boolean gasto = p.tipo() == Apunte.Tipo.GASTO;
+        Long hechoPorSocio = gasto ? p.hechoPorSocioId() : null;
+        String hechoPor = !gasto || p.hechoPor() == null || p.hechoPor().isBlank() ? null : p.hechoPor().trim();
+        Apunte.Estado estado = !gasto || p.estado() == null ? Apunte.Estado.PAGADO : p.estado();
+        if (hechoPorSocio != null && hechoPor != null) throw bad("Indica quién lo hizo: un socio u otra persona, no los dos.");
+        if (hechoPor != null && hechoPor.length() > 150) throw bad("El nombre de quien lo hizo no puede superar 150 caracteres.");
+        if (estado == Apunte.Estado.ADELANTADO && hechoPorSocio == null && hechoPor == null)
+            throw bad("Indica quién lo adelantó, para saber a quién devolvérselo.");
+        if (hechoPorSocio != null && !hechoPorSocio.equals(a.hechoPorSocioId)) {
+            socios.findById(hechoPorSocio).filter(s -> !s.deleted).orElseThrow(() -> bad("El socio no existe."));
+        }
+        a.estado = estado; a.hechoPorSocioId = hechoPorSocio; a.hechoPor = hechoPor;
         a.tipo = p.tipo(); a.fecha = p.fecha(); a.titulo = titulo;
         a.descripcion = p.descripcion() == null || p.descripcion().isBlank() ? null : p.descripcion().trim();
         a.importe = p.importe(); a.formaPago = p.formaPago();
@@ -104,10 +118,13 @@ public class GastosService {
     }
 
     private Vista vista(Apunte a, List<Adjunto> ficheros) {
-        String nombre = a.socioId == null ? null : socios.findById(a.socioId)
-                .map(s -> (s.nombre + " " + Objects.toString(s.apellidos, "")).trim()).orElse("Socio n.º " + a.socioId);
-        return new Vista(a.id, a.tipo, a.fecha, a.titulo, a.descripcion, a.importe, a.formaPago, a.socioId, nombre,
-                a.comercio, a.contraparte, a.registradoPor, ficheros);
+        return new Vista(a.id, a.tipo, a.fecha, a.titulo, a.descripcion, a.importe, a.formaPago, a.socioId, nombreSocio(a.socioId),
+                a.comercio, a.contraparte, a.registradoPor, ficheros, a.estado, a.hechoPorSocioId, nombreSocio(a.hechoPorSocioId), a.hechoPor);
+    }
+
+    private String nombreSocio(Long id) {
+        return id == null ? null : socios.findById(id)
+                .map(s -> (s.nombre + " " + Objects.toString(s.apellidos, "")).trim()).orElse("Socio dado de baja");
     }
 
     private Apunte apunte(Long id) {

@@ -12,15 +12,27 @@ import { AdminService, Adjunto } from '../admin.service';
     <div class="fotos-head">
       <h3 id="fotos-titulo">{{ titulo }}</h3>
       @if (editable) {
-        <label class="outline fotos-add" [class.busy]="subiendo()"
-          >{{ subiendo() ? 'Subiendo…' : 'Añadir fotos' }}
-          <input
-            type="file"
-            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-            multiple
-            [disabled]="subiendo()"
-            (change)="subir($event)"
-        /></label>
+        <span class="fotos-botones">
+          <!-- Aparte del selector, que en Android solo abre la galería -->
+          <label class="outline fotos-add solo-tactil" [class.busy]="subiendo()"
+            >📷 Hacer foto
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              capture="environment"
+              [disabled]="subiendo()"
+              (change)="subir($event)"
+          /></label>
+          <label class="outline fotos-add" [class.busy]="subiendo()"
+            >{{ subiendo() ? 'Subiendo…' : 'Añadir fotos' }}
+            <input
+              type="file"
+              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+              multiple
+              [disabled]="subiendo()"
+              (change)="subir($event)"
+          /></label>
+        </span>
       }
     </div>
     @if (error()) {
@@ -97,10 +109,22 @@ import { AdminService, Adjunto } from '../admin.service';
       }
       .fotos-head {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
+        gap: 10px 12px;
         margin-bottom: 12px;
+      }
+      /* Ni el título ni los botones se parten: si no caben juntos, los botones bajan de línea */
+      .fotos-head h3,
+      .fotos-head :is(button, label) {
+        white-space: nowrap;
+      }
+      .fotos-botones {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 8px;
       }
       .fotos-add {
         position: relative;

@@ -38,7 +38,7 @@ class InventarioApiTest {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity())
                 .defaultRequest(get("/").with(user("tesorera").roles("ADMIN")).with(csrf())).build();
         escudo = post("/api/v1/articulos", Map.of("nombre", "Escudo " + UUID.randomUUID().toString().substring(0, 6),
-                "prefijo", "E", "requiereFianza", false, "grupoEdad", "Infantil", "estado", "nuevo")).get("id").asLong();
+                "prefijo", "E", "requiereFianza", false, "grupoEdad", "Infantil", "estado", "disponible")).get("id").asLong();
     }
 
     JsonNode post(String url, Object body) throws Exception {
@@ -73,7 +73,7 @@ class InventarioApiTest {
         assertThat(fila).isNotNull();
         assertThat(fila.get("existencias").asInt()).isEqualTo(19);
         assertThat(fila.get("grupoEdad").asText()).isEqualTo("Infantil");
-        assertThat(fila.get("estado").asText()).isEqualTo("nuevo");
+        assertThat(fila.get("estado").asText()).isEqualTo("disponible");
         assertThat(fila.get("ultimoMovimiento").asText()).isEqualTo("2026-03-01");
     }
 
@@ -102,11 +102,11 @@ class InventarioApiTest {
         long tambor = post("/api/v1/articulos", Map.of("nombre", "Tambor " + UUID.randomUUID().toString().substring(0, 6),
                 "prefijo", "T", "requiereFianza", false, "conCodigo", true)).get("id").asLong();
         long socio = post("/api/v1/socios", Map.of("nombre", "Lucía", "apellidos", "Prueba", "asignaciones", List.of())).get("numeroSocio").asLong();
-        JsonNode unidad = post("/api/v1/materiales", Map.of("articuloId", tambor, "grupoEdad", "Adulto", "estado", "bueno"));
+        JsonNode unidad = post("/api/v1/materiales", Map.of("articuloId", tambor, "grupoEdad", "Adulto", "estado", "roto"));
         long id = unidad.get("id").asLong();
         String codigo = unidad.get("identificador").asText();
         mvc.perform(put("/api/v1/materiales/" + id).contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsBytes(Map.of("articuloId", tambor, "grupoEdad", "Adulto", "estado", "regular", "talla", "M"))))
+                        .content(json.writeValueAsBytes(Map.of("articuloId", tambor, "grupoEdad", "Adulto", "estado", "disponible", "talla", "M"))))
                 .andExpect(status().isOk());
         long prestamo = post("/api/v1/prestamos", Map.of("socioId", socio, "lineas", List.of(Map.of("materialId", id)))).get("id").asLong();
         for (var hito : List.of(Map.of("tipo", "ENTREGA", "fecha", "2026-04-01", "texto", "Bien"), Map.of("tipo", "DEVOLUCION", "fecha", "2026-04-20", "texto", "Bien"))) {
@@ -124,7 +124,7 @@ class InventarioApiTest {
         assertThat(tipos).containsExactlyInAnyOrder("ALTA", "CAMBIO", "PRESTAMO", "DEVOLUCION");
         for (JsonNode e : h.get("eventos")) {
             if (e.get("tipo").asText().equals("CAMBIO")) {
-                assertThat(e.get("notas").asText()).isEqualTo("Talla: — → M; Estado: bueno → regular");
+                assertThat(e.get("notas").asText()).isEqualTo("Talla: — → M; Estado: roto → disponible");
                 assertThat(e.get("registradoPor").asText()).isEqualTo("tesorera");
             }
             if (e.get("tipo").asText().equals("PRESTAMO")) assertThat(e.get("contraparte").asText()).isEqualTo("Lucía Prueba");

@@ -5,6 +5,14 @@ import { Adjunto } from './admin.service';
 
 export type TipoApunte = 'GASTO' | 'ABONO';
 export type FormaPago = 'EFECTIVO' | 'TRANSFERENCIA';
+/** Adelantado: alguien lo pagó de su bolsillo. Pendiente de cargo: el comercio lo cobrará de la cuenta. */
+export type EstadoGasto = 'ADELANTADO' | 'PAGADO' | 'PENDIENTE_PAGO' | 'PENDIENTE_CARGO';
+export const ESTADOS_GASTO: { valor: EstadoGasto; nombre: string }[] = [
+  { valor: 'PAGADO', nombre: 'Pagado' },
+  { valor: 'ADELANTADO', nombre: 'Adelantado' },
+  { valor: 'PENDIENTE_PAGO', nombre: 'Pendiente de pago' },
+  { valor: 'PENDIENTE_CARGO', nombre: 'Pendiente de cargo' },
+];
 export interface ApunteNuevo {
   tipo: TipoApunte;
   fecha: string;
@@ -17,11 +25,17 @@ export interface ApunteNuevo {
   socioId: number | null;
   comercio: string | null;
   contraparte: string | null;
+  /** Solo en los gastos: los abonos siempre están pagados. */
+  estado: EstadoGasto;
+  /** Quién hizo el gasto: un socio o un nombre escrito (como mucho uno). */
+  hechoPorSocioId: number | null;
+  hechoPor: string | null;
 }
 export interface Apunte extends ApunteNuevo {
   id: number;
   importe: number;
   socioNombre: string | null;
+  hechoPorNombre: string | null;
   registradoPor: string | null;
   adjuntos: Adjunto[];
 }

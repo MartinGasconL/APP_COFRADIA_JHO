@@ -23,7 +23,7 @@ const pieza = (id: number, identificador: string, articuloId: number) => ({
   articuloId,
   grupoEdad: 'Adulto',
   talla: null,
-  estado: 'bueno',
+  estado: 'disponible',
   ubicacion: null,
   notas: null,
   prestado: false,
@@ -137,19 +137,20 @@ for (const width of [390, 1440]) {
     ).toHaveText('2026');
     await page
       .getByRole('combobox', { name: 'Socio', exact: true })
-      .selectOption({ label: 'Ana Pérez · #1' });
+      .selectOption({ label: 'Ana Pérez' });
     await page
       .getByRole('combobox', { name: 'Material', exact: true })
-      .selectOption({ label: 'TA1 · Tambor · bueno' });
+      .selectOption({ label: 'TA1 · Tambor · disponible' });
     await page.getByRole('button', { name: 'Añadir pieza' }).click();
     await page
       .getByRole('combobox', { name: 'Material', exact: true })
       .nth(1)
-      .selectOption({ label: 'HA3 · Hábito · bueno' });
+      .selectOption({ label: 'HA3 · Hábito · disponible' });
     await page.getByRole('button', { name: 'Guardar', exact: true }).click();
     await expect(page).toHaveURL(/prestamos\/1$/);
     expect(enviados[0]).toMatchObject({ temporadaId: 1, socioId: 1, fianzaImporte: 20 });
 
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Préstamo de Ana Pérez');
     const seguimiento = page.getByRole('region', { name: 'Seguimiento' });
     const paso = (tipo: string) => seguimiento.locator(`[data-paso="${tipo}"]`);
 
@@ -219,9 +220,12 @@ for (const width of [390, 1440]) {
 
     // En la lista: material devuelto y fianza pendiente de devolver
     await page.goto('/administracion/temporadas/1/prestamos');
-    await expect(page.getByText('Devolver fianza')).toBeVisible();
+    await expect(page.getByText('Devolver fianza').filter({ visible: true })).toHaveCount(1);
+    const fila = page.getByRole('row').filter({ hasText: 'Ana Pérez' });
+    await expect(fila).toContainText('TA1, HA3');
+    await expect(fila).not.toContainText('#');
     await page.goto('/administracion/temporadas/2/prestamos');
-    await expect(page.getByRole('link', { name: 'Préstamo #1', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Ana Pérez', exact: true })).toHaveCount(0);
   });
 }
 
@@ -233,10 +237,10 @@ test('préstamo: los pasos pueden ir en otro orden y el cronograma los coloca po
   await page.goto('/administracion/material/prestamos/nuevo');
   await page
     .getByRole('combobox', { name: 'Socio', exact: true })
-    .selectOption({ label: 'Ana Pérez · #1' });
+    .selectOption({ label: 'Ana Pérez' });
   await page
     .getByRole('combobox', { name: 'Material', exact: true })
-    .selectOption({ label: 'TA1 · Tambor · bueno' });
+    .selectOption({ label: 'TA1 · Tambor · disponible' });
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   const seguimiento = page.getByRole('region', { name: 'Seguimiento' });
   const paso = (tipo: string) => seguimiento.locator(`[data-paso="${tipo}"]`);
@@ -264,4 +268,42 @@ test('préstamo: los pasos pueden ir en otro orden y el cronograma los coloca po
   await expect(
     paso('DEVOLUCION').getByRole('button', { name: 'Registrar devolución' }),
   ).toBeEnabled();
+});
+
+test('fotos: en el móvil hay un botón que abre la cámara; en el ordenador, no @interfaz', async ({
+  browser,
+  baseURL,
+}) => {
+  for (const movil of [true, false]) {
+    const contexto = await browser.newContext({
+      baseURL,
+      viewport: { width: movil ? 390 : 1440, height: 900 },
+      isMobile: movil,
+      hasTouch: movil,
+    });
+    const page = await contexto.newPage();
+    const enviados = await mockPrestamos(page);
+    await page.goto('/administracion/material/prestamos/nuevo');
+    await page.getByRole('combobox', { name: 'Socio', exact: true }).selectOption({ index: 1 });
+    await page.getByRole('combobox', { name: 'Material', exact: true }).selectOption({ index: 1 });
+    await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+    const paso = page.locator('[data-paso="ENTREGA"]');
+    await paso.getByRole('button', { name: 'Registrar entrega' }).click();
+    const camara = paso.getByLabel('Hacer foto');
+    await expect(paso.getByText('Añadir fotos')).toBeVisible();
+    if (movil) {
+      await expect(paso.getByText('Hacer foto')).toBeVisible();
+      await expect(camara).toHaveAttribute('capture', 'environment');
+      // Dos fotos seguidas, una a una
+      await camara.setInputFiles(foto('camara1.png'));
+      await camara.setInputFiles(foto('camara2.png'));
+      await paso.getByLabel('Estado del material').fill('Bien');
+      await paso.getByRole('button', { name: 'Registrar entrega' }).click();
+      await expect(paso).toHaveClass(/hecho/);
+      expect(enviados[1].nombres).toEqual(['camara1.png', 'camara2.png']);
+    } else {
+      await expect(paso.getByText('Hacer foto')).toBeHidden();
+    }
+    await contexto.close();
+  }
 });

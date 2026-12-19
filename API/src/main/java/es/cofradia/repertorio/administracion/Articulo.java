@@ -10,7 +10,7 @@ public class Articulo {
     public String prefijo;
     public boolean requiereFianza;
     @Column(name="grupo_edad", length=10) public String grupoEdad;
-    @Column(nullable=false, length=10) public String estado = "bueno";
+    @Column(nullable=false, length=15) public String estado = "disponible";
     /** true: cada unidad lleva su código (TA1…); false: se lleva por cantidad (existencias). */
     @Column(name="con_codigo", nullable=false) public boolean conCodigo;
 }

@@ -140,7 +140,7 @@ type Ventana =
                       <span class="inv-nocode">—</span>
                     }
                   </td>
-                  <td>
+                  <td class="inv-nombre">
                     @if (f.codigo) {
                       {{ f.nombre }}
                     } @else {
@@ -152,15 +152,25 @@ type Ventana =
                         {{ f.nombre }}
                       </button>
                     }
+                    <!-- En el móvil: el estado junto al nombre y el resto de columnas en una línea secundaria -->
+                    <span
+                      class="status-pill inv-movil"
+                      [attr.data-state]="f.estado"
+                      aria-hidden="true"
+                      >{{ f.estado }}</span
+                    >
+                    <span class="inv-sub" aria-hidden="true">{{ resumen(f) }}</span>
                   </td>
-                  <td data-label="Grupo" [class.inv-vacio]="!f.grupo">{{ f.grupo || '—' }}</td>
-                  <td data-label="Ubicación" [class.inv-vacio]="!f.ubicacion">
+                  <td class="inv-col" data-label="Grupo" [class.inv-vacio]="!f.grupo">
+                    {{ f.grupo || '—' }}
+                  </td>
+                  <td class="inv-col" data-label="Ubicación" [class.inv-vacio]="!f.ubicacion">
                     {{ f.ubicacion || '—' }}
                   </td>
-                  <td data-label="Existencias">
+                  <td class="inv-col" data-label="Existencias">
                     <strong>{{ f.existencias }}</strong>
                   </td>
-                  <td>
+                  <td class="inv-col">
                     <span class="status-pill" [attr.data-state]="f.estado">{{ f.estado }}</span>
                   </td>
                   <td (click)="$event.stopPropagation()">
@@ -319,15 +329,53 @@ type Ventana =
       .inv-nocode {
         color: var(--muted);
       }
+      .inv-sub,
+      .inv-movil {
+        display: none;
+      }
+      /* Móvil: código y artículo en la primera línea; grupo, ubicación y estado debajo, en pequeño */
       @media (max-width: 600px) {
-        .inv-table td.inv-sin-codigo,
-        .inv-table td.inv-vacio {
+        .inv-table tbody tr {
+          flex-wrap: nowrap;
+          align-items: baseline;
+          gap: 10px;
+          min-height: 40px;
+        }
+        .inv-table td.inv-col,
+        .inv-table td.inv-sin-codigo {
           display: none;
         }
-        /* Sin código, el título de la ficha es el nombre del artículo */
-        .inv-table td.inv-sin-codigo + td {
-          flex: 1 0 100%;
+        .inv-table td:first-child {
+          flex: none;
+          min-width: 2.6em; /* los nombres quedan alineados aunque los códigos midan distinto */
+          font-size: 16px;
+          line-height: 1.5;
+        }
+        .inv-table td.inv-nombre {
+          flex: 1 1 0;
+          min-width: 0;
+          color: var(--ink);
+          font-size: 16px;
+          font-weight: 600;
+          line-height: 1.5;
+        }
+        .inv-table td.inv-sin-codigo + td.inv-nombre {
           font-size: 17px;
+        }
+        .inv-table td.inv-nombre .inv-movil {
+          display: inline-flex;
+          margin-left: 8px;
+          padding: 1px 8px;
+          font-size: 12px;
+          vertical-align: 2px;
+        }
+        .inv-sub {
+          display: block;
+          margin-top: 2px;
+          color: var(--muted);
+          font-size: 13px;
+          font-weight: 400;
+          line-height: 1.4;
         }
       }
       .inv-dialog {
@@ -377,7 +425,7 @@ export class Inventario {
   @ViewChild('dialogo') dialogo?: ElementRef<HTMLDialogElement>;
 
   readonly grupos = GRUPOS;
-  readonly estados = [...ESTADOS_ARTICULO, 'prestado'];
+  readonly estados = ['disponible', 'prestado', 'roto', 'descatalogado'];
   articulos = signal<ArticuloResumen[]>([]);
   unidades = signal<Material[]>([]);
   loading = signal(true);
@@ -405,7 +453,7 @@ export class Inventario {
         grupo: u.grupoEdad,
         ubicacion: u.ubicacion || null,
         estado: u.prestado ? 'prestado' : u.estado,
-        existencias: u.estado === 'baja' ? 0 : 1,
+        existencias: u.estado === 'descatalogado' ? 0 : 1,
       }));
     const porCantidad: Fila[] = this.articulos()
       .filter((a) => !a.conCodigo)
@@ -483,6 +531,19 @@ export class Inventario {
     this.ventana.set(v);
     const d = this.dialogo?.nativeElement;
     if (d && !d.open) d.showModal();
+  }
+
+  /** Línea secundaria de la fila en el móvil: solo lo que tiene valor. */
+  resumen(f: Fila) {
+    return [
+      f.grupo,
+      f.ubicacion,
+      f.tipo === 'articulo'
+        ? `${f.existencias} ${f.existencias === 1 ? 'unidad' : 'unidades'}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
   }
 
   etiqueta(f: Fila) {
