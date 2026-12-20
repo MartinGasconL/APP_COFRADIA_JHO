@@ -8,7 +8,7 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q package -DskipTests \
  && cp target/cofradia-api-*.jar /app.jar
 
-FROM eclipse-temurin:17-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 # FFmpeg: necesario para convertir MP4/vídeo a audio y leer la duración de las pistas.
 RUN apk add --no-cache tzdata ffmpeg \
  && addgroup -S app && adduser -S app -G app \
