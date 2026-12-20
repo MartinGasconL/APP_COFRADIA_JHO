@@ -391,3 +391,35 @@ test('notas de la temporada: añadir, editar y borrar @interfaz', async ({ page 
   await expect(lista.getByRole('listitem')).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('inicio: temporada actual con accesos a sus pestañas y a la música @interfaz', async ({
+  page,
+}) => {
+  await mockTemporadas(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/inicio$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Temporada 2027');
+  // Sin las cifras sueltas: una barra con la parte de la temporada hecha (ensayos pasados / total)
+  await expect(page.locator('.stat-card')).toHaveCount(0);
+  const barra = page.getByRole('progressbar', { name: 'Temporada completada' });
+  const pasados = t2027.dias.filter((d) => d <= new Date().toLocaleDateString('sv-SE')).length;
+  const pct = Math.round((pasados / t2027.dias.length) * 100);
+  await expect(barra).toHaveAttribute('aria-valuenow', String(pct));
+  await expect(page.getByText(`${pasados} de ${t2027.dias.length} ensayos hechos`)).toBeVisible();
+  const pestanas = page.getByRole('navigation', { name: 'Pestañas de la temporada actual' });
+  await expect(pestanas.getByRole('link')).toHaveCount(7);
+  await expect(page.getByRole('navigation', { name: 'Música' }).getByRole('link')).toHaveText([
+    /Canciones/,
+    /Estudio/,
+    /Repertorio/,
+  ]);
+  await pestanas.getByRole('link', { name: /^Socios/ }).click();
+  await expect(page).toHaveURL(/\/administracion\/temporadas\/2\/socios$/);
+  // En el móvil, cada cifra ocupa su fila y las tarjetas no desbordan
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/inicio');
+  await expect(page.locator('.ini-card').first()).toBeVisible();
+  const ancho = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(ancho).toBeLessThanOrEqual(390);
+});

@@ -1,4 +1,6 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
+import { AuthService } from './core/auth.service';
 import { Login } from './pages/login';
 import { Shell } from './layout/shell';
 import { Repertorio } from './pages/repertorio';
@@ -9,7 +11,9 @@ export const routes: Routes = [
   { path: 'login', component: Login },
   {
     path: '', component: Shell, canActivate: [authGuard], children: [
-      { path: '', pathMatch: 'full', redirectTo: 'repertorio' },
+      // El administrador empieza en la bienvenida; un socio, en su repertorio.
+      { path: '', pathMatch: 'full', redirectTo: () => (inject(AuthService).isAdmin() ? 'inicio' : 'repertorio') },
+      { path: 'inicio', loadComponent: () => import('./pages/inicio').then(m => m.Inicio), canActivate: [adminGuard] },
       { path: 'administracion/configuracion', pathMatch: 'full', redirectTo: 'administracion/configuracion/catalogo' },
       { path: 'administracion/configuracion/catalogo', loadComponent: () => import('./pages/catalogos').then(m => m.Catalogos), canActivate: [adminGuard] },
       { path: 'repertorio', component: Repertorio },

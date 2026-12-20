@@ -30,6 +30,18 @@ import { environment } from '../../environments/environment';
           </button>
         </header>
         <nav aria-label="Navegación principal">
+          @if (auth.isAdmin()) {
+            <a
+              routerLink="/inicio"
+              routerLinkActive="active"
+              ariaCurrentWhenActive="page"
+              (click)="navOpen.set(false)"
+              ><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 11l9-7 9 7" />
+                <path d="M5 10v10h14V10M10 20v-6h4v6" /></svg
+              >Inicio</a
+            >
+          }
           <p class="nav-label">Tu música</p>
           <a
             routerLink="/repertorio"
