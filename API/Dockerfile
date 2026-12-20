@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # API de la Cofradía. Build en dos fases: Maven compila el jar y el runtime solo lleva la JRE.
-FROM maven:3.9-eclipse-temurin-17 AS build
+FROM maven:3.10.2-eclipse-temurin-27 AS build
 WORKDIR /src
 COPY pom.xml ./
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q dependency:go-offline
