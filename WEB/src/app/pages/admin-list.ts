@@ -3,7 +3,16 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink, ActivatedRoute } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 import { Temporada, TemporadaService, fechaLarga } from '../temporada.service';
-import { AdminService, Articulo, Kind, Material, Prestamo, Socio, paths } from '../admin.service';
+import {
+  AdminService,
+  Articulo,
+  CatalogoOpcion,
+  Kind,
+  Material,
+  Prestamo,
+  Socio,
+  paths,
+} from '../admin.service';
 
 @Component({
   imports: [FormsModule, RouterLink],
@@ -22,24 +31,26 @@ import { AdminService, Articulo, Kind, Material, Prestamo, Socio, paths } from '
           <p>{{ description }}</p>
         </div>
         <div class="heading-actions">
-          <a
-            class="primary-btn"
-            [routerLink]="path + '/nuevo'"
-            [queryParams]="
-              kind === 'prestamos' && temporada() ? { temporada: temporada()!.id } : {}
-            "
-            >{{ newLabel }}</a
-          >
+          @if (enSociosDeTemporada()) {
+            <button type="button" class="outline" (click)="abrirAsignar(asignar)">
+              Añadir socio
+            </button>
+          }
+          <a class="primary-btn" [routerLink]="path + '/nuevo'" [queryParams]="nuevoParams()">{{
+            newLabel
+          }}</a>
         </div>
       </header>
     } @else {
       <div class="heading-actions embedded-actions">
-        <a
-          class="primary-btn"
-          [routerLink]="path + '/nuevo'"
-          [queryParams]="kind === 'prestamos' && temporada() ? { temporada: temporada()!.id } : {}"
-          >{{ newLabel }}</a
-        >
+        @if (enSociosDeTemporada()) {
+          <button type="button" class="outline" (click)="abrirAsignar(asignar)">
+            Añadir socio
+          </button>
+        }
+        <a class="primary-btn" [routerLink]="path + '/nuevo'" [queryParams]="nuevoParams()">{{
+          newLabel
+        }}</a>
       </div>
     }
     @if (error()) {
@@ -144,7 +155,7 @@ import { AdminService, Articulo, Kind, Material, Prestamo, Socio, paths } from '
               @for (row of filtered(); track row.id) {
                 <tr>
                   <td class="fila-titulo">
-                    <a [routerLink]="path + '/' + row.id">
+                    <a [routerLink]="path + '/' + row.id" [queryParams]="fichaParams()">
                       @if (kind === 'socios') {
                         <span class="avatar" aria-hidden="true">{{
                           row.name.slice(0, 2).toUpperCase()
@@ -196,8 +207,12 @@ import { AdminService, Articulo, Kind, Material, Prestamo, Socio, paths } from '
                           class="icon-action danger"
                           (click)="removeRow(row)"
                           [disabled]="saving()"
-                          title="Confirmar borrado"
-                          [attr.aria-label]="'Confirmar borrado de ' + (row.label || row.name)"
+                          [title]="enSociosDeTemporada() ? 'Confirmar' : 'Confirmar borrado'"
+                          [attr.aria-label]="
+                            enSociosDeTemporada()
+                              ? 'Confirmar quitar a ' + row.name + ' de la temporada'
+                              : 'Confirmar borrado de ' + (row.label || row.name)
+                          "
                         >
                           <svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7" /></svg>
                         </button>
@@ -214,6 +229,7 @@ import { AdminService, Articulo, Kind, Material, Prestamo, Socio, paths } from '
                         <a
                           class="icon-action"
                           [routerLink]="path + '/' + row.id"
+                          [queryParams]="fichaParams()"
                           title="Editar"
                           [attr.aria-label]="'Editar ' + (row.label || row.name)"
                           ><svg viewBox="0 0 24 24">
@@ -223,12 +239,20 @@ import { AdminService, Articulo, Kind, Material, Prestamo, Socio, paths } from '
                           type="button"
                           class="icon-action danger"
                           (click)="confirmRow.set(row.id)"
-                          title="Borrar"
-                          [attr.aria-label]="'Borrar ' + (row.label || row.name)"
+                          [title]="enSociosDeTemporada() ? 'Quitar de la temporada' : 'Borrar'"
+                          [attr.aria-label]="
+                            enSociosDeTemporada()
+                              ? 'Quitar a ' + row.name + ' de la temporada'
+                              : 'Borrar ' + (row.label || row.name)
+                          "
                         >
-                          <svg viewBox="0 0 24 24">
-                            <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
-                          </svg>
+                          @if (enSociosDeTemporada()) {
+                            <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+                          } @else {
+                            <svg viewBox="0 0 24 24">
+                              <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+                            </svg>
+                          }
                         </button>
                       }
                     </span>
@@ -246,6 +270,71 @@ import { AdminService, Articulo, Kind, Material, Prestamo, Socio, paths } from '
         </div>
       }
     </section>
+    <dialog
+      #asignar
+      class="admin-dialog"
+      aria-labelledby="asig-titulo"
+      (cancel)="saving() && $event.preventDefault()"
+    >
+      @if (temporada(); as t) {
+        <h2 id="asig-titulo">Añadir socio a la temporada {{ t.anio }}</h2>
+        <form (ngSubmit)="asignarSocio(asignar)" #fa="ngForm">
+          @if (sinAsignar().length) {
+            <div class="admin-fields">
+              <label
+                >Socio<select name="asigSocio" [(ngModel)]="nueva.socio" required>
+                  <option [ngValue]="0" disabled>Selecciona un socio</option>
+                  @for (s of sinAsignar(); track s.numeroSocio) {
+                    <option [ngValue]="s.numeroSocio">
+                      {{ (s.nombre + ' ' + (s.apellidos || '')).trim() }}
+                    </option>
+                  }
+                </select></label
+              >
+              <label
+                >Instrumento<select
+                  name="asigInstrumento"
+                  [(ngModel)]="nueva.instrumento"
+                  (ngModelChange)="nueva.desfase = null"
+                  required
+                >
+                  <option value="" disabled>Selecciona un instrumento</option>
+                  @for (i of instrumentos(); track i.id) {
+                    <option [value]="i.nombre">{{ i.nombre }}</option>
+                  }
+                </select></label
+              >
+              <label
+                >Desfase<select
+                  name="asigDesfase"
+                  [(ngModel)]="nueva.desfase"
+                  [disabled]="!permiteDesfase(nueva.instrumento)"
+                >
+                  <option [ngValue]="null">Sin desfase</option>
+                  <option>A</option>
+                  <option>B</option>
+                </select></label
+              >
+            </div>
+          } @else {
+            <p>Todos los socios activos ya están en esta temporada.</p>
+          }
+          @if (formError()) {
+            <p role="alert" class="admin-error">{{ formError() }}</p>
+          }
+          <div class="admin-actions">
+            <button type="button" class="outline" (click)="asignar.close()" [disabled]="saving()">
+              Cancelar
+            </button>
+            @if (sinAsignar().length) {
+              <button class="primary-btn" [disabled]="fa.invalid || !nueva.socio || saving()">
+                {{ saving() ? 'Añadiendo…' : 'Añadir a la temporada' }}
+              </button>
+            }
+          </div>
+        </form>
+      }
+    </dialog>
   </section>`,
   styles: [
     `
@@ -367,10 +456,13 @@ export class AdminList {
           data.rows.map((r) => {
             if (this.kind === 'socios') {
               const s = r as Socio;
+              const a = t && s.asignaciones.find((x) => x.temporada === t.anio);
               return {
                 id: s.numeroSocio,
                 name: `${s.nombre} ${s.apellidos || ''}`.trim(),
-                detail: `${s.tipoSocio || 'Sin tipo'} · Alta ${fechaLarga(s.fechaAlta)}`,
+                detail: a
+                  ? `${a.instrumento}${a.desfase ? ' ' + a.desfase : ''} · ${s.tipoSocio || 'Sin tipo'}`
+                  : `${s.tipoSocio || 'Sin tipo'} · Alta ${fechaLarga(s.fechaAlta)}`,
                 state: s.estado,
               };
             }
@@ -458,7 +550,13 @@ export class AdminList {
   }
   removeRow(row: { id: number; name: string; label?: string }) {
     this.saving.set(true);
-    this.api.remove(this.kind, row.id).subscribe({
+    const t = this.temporada();
+    // En la pestaña de una temporada, el socio sale de ella pero su ficha sigue.
+    const peticion =
+      this.enSociosDeTemporada() && t
+        ? this.api.quitarTemporada(row.id, t.anio)
+        : this.api.remove(this.kind, row.id);
+    peticion.subscribe({
       next: () => {
         this.saving.set(false);
         this.confirmRow.set(null);
@@ -470,5 +568,67 @@ export class AdminList {
         this.error.set(e.error?.detail || `No se pudo borrar ${row.label || row.name}`);
       },
     });
+  }
+  enSociosDeTemporada() {
+    return this.kind === 'socios' && !!this.temporada();
+  }
+  /** Lo nuevo creado desde una temporada pertenece a ella (y su ficha vuelve aquí). */
+  nuevoParams() {
+    const t = this.temporada();
+    if (!t || this.kind === 'materiales') return {};
+    return this.kind === 'socios' ? { temporada: t.id, anio: t.anio } : { temporada: t.id };
+  }
+  fichaParams() {
+    const t = this.temporada();
+    return this.kind === 'socios' && t ? { temporada: t.id } : {};
+  }
+  instrumentos = signal<CatalogoOpcion[]>([]);
+  formError = signal('');
+  nueva = { socio: 0, instrumento: '', desfase: null as string | null };
+  /** Socios activos que aún no están en la temporada, por orden alfabético. */
+  sinAsignar() {
+    const t = this.temporada();
+    if (!t) return [];
+    return this.socios()
+      .filter((s) => s.estado !== 'baja' && !s.asignaciones?.some((a) => a.temporada === t.anio))
+      .sort((a, b) =>
+        `${a.nombre} ${a.apellidos || ''}`.localeCompare(`${b.nombre} ${b.apellidos || ''}`, 'es'),
+      );
+  }
+  permiteDesfase(nombre: string) {
+    return this.instrumentos().some((i) => i.nombre === nombre && i.permiteDesfase);
+  }
+  abrirAsignar(dialogo: HTMLDialogElement) {
+    this.nueva = { socio: 0, instrumento: '', desfase: null };
+    this.formError.set('');
+    if (!this.instrumentos().length)
+      this.api.list<CatalogoOpcion>('catalogos/instrumentos').subscribe({
+        next: (i) => this.instrumentos.set(i),
+        error: (e) =>
+          this.formError.set(e.error?.detail || 'No se pudieron cargar los instrumentos'),
+      });
+    dialogo.showModal();
+  }
+  asignarSocio(dialogo: HTMLDialogElement) {
+    const t = this.temporada();
+    if (!t || !this.nueva.socio) return;
+    this.saving.set(true);
+    this.formError.set('');
+    this.api
+      .asignarTemporada(this.nueva.socio, t.anio, {
+        instrumento: this.nueva.instrumento,
+        desfase: this.nueva.desfase,
+      })
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          dialogo.close();
+          this.load();
+        },
+        error: (e) => {
+          this.saving.set(false);
+          this.formError.set(e.error?.detail || 'No se pudo añadir el socio a la temporada');
+        },
+      });
   }
 }

@@ -12,5 +12,7 @@ public class SocioController {
     @GetMapping("/{id}") public Socio get(@PathVariable Long id) { return service.socio(id); }
     @PostMapping @ResponseStatus(HttpStatus.CREATED) public Socio create(@Valid @RequestBody SocioRequest r) { return service.saveSocio(null,r); }
     @PutMapping("/{id}") public Socio update(@PathVariable Long id,@Valid @RequestBody SocioRequest r) { return service.saveSocio(id,r); }
+    @PutMapping("/{id}/temporadas/{temporada}") public Socio asignar(@PathVariable Long id,@PathVariable int temporada,@Valid @RequestBody AsignacionTemporada r) { return service.asignarTemporada(id,temporada,r); }
+    @DeleteMapping("/{id}/temporadas/{temporada}") @ResponseStatus(HttpStatus.NO_CONTENT) public void quitar(@PathVariable Long id,@PathVariable int temporada) { service.quitarTemporada(id,temporada); }
     @DeleteMapping("/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void delete(@PathVariable Long id) { service.deleteSocio(id); }
 }

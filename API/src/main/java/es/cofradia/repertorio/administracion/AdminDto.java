@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.math.BigDecimal;
 import java.util.List;
 public class AdminDto {
+    public record AsignacionTemporada(@NotBlank @Size(max=100) String instrumento, @Pattern(regexp="[AB]") String desfase) {}
     public record AsignacionRequest(@Min(1900) @Max(2200) int temporada, @NotBlank @Size(max=100) String instrumento, @Pattern(regexp="[AB]") String desfase) {}
     public record SocioRequest(@NotBlank @Size(max=150) String nombre, @Size(max=150) String apellidos,
         @Email @Size(max=254) String email, @Size(max=500) String direccion,

@@ -393,6 +393,9 @@ export class AdminForm {
   path = paths[this.kind];
   /** A dónde vuelve la ficha: los préstamos, a la pestaña de su temporada. */
   listado() {
+    const desde = this.route.snapshot.queryParamMap.get('temporada');
+    // Un socio abierto desde una temporada vuelve a la pestaña de socios de esa temporada.
+    if (this.kind === 'socios' && desde) return `/administracion/temporadas/${desde}/socios`;
     if (this.kind !== 'prestamos') return this.path;
     const t =
       this.prestamo.temporadaId || this.route.snapshot.queryParamMap.get('temporada') || 'actual';
@@ -509,6 +512,10 @@ export class AdminForm {
           this.ready = true;
           this.loading.set(false);
           if (this.kind === 'prestamos') this.addLine();
+          // Un socio nuevo creado desde una temporada ya entra en ella.
+          const anio = Number(this.route.snapshot.queryParamMap.get('anio'));
+          if (this.kind === 'socios' && anio)
+            this.socio.asignaciones.push({ temporada: anio, instrumento: '', desfase: null });
         }
       },
       error: (e) => this.fail(e),
@@ -609,7 +616,12 @@ export class AdminForm {
         const newId =
           this.kind === 'socios' ? (r as Socio).numeroSocio : (r as Material | Prestamo).id;
         if (!this.id) {
-          this.router.navigate([this.path, newId]);
+          // El socio creado desde una temporada sigue volviendo a ella.
+          const desde = this.route.snapshot.queryParamMap.get('temporada');
+          this.router.navigate(
+            [this.path, newId],
+            this.kind === 'socios' && desde ? { queryParams: { temporada: desde } } : {},
+          );
         } else if (this.kind === 'prestamos') {
           this.prestamo = r as Prestamo;
           this.tocado = false;
@@ -630,12 +642,10 @@ export class AdminForm {
       )
     ) {
       this.saving.set(true);
-      this.api
-        .remove(this.kind, this.id)
-        .subscribe({
-          next: () => this.router.navigateByUrl(this.listado()),
-          error: (e) => this.fail(e),
-        });
+      this.api.remove(this.kind, this.id).subscribe({
+        next: () => this.router.navigateByUrl(this.listado()),
+        error: (e) => this.fail(e),
+      });
     }
   }
   loadAttachments() {

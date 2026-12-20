@@ -51,6 +51,22 @@ public class AdminService {
         s.fechaAlta=r.fechaAlta()==null?LocalDate.now():r.fechaAlta(); s.notas=r.notas(); s.fechaFirma=r.fechaFirma();
         s.asignaciones.clear(); s.asignaciones.addAll(asignaciones); return socios.save(s);
     }
+    /** Mete al socio en una temporada o cambia su instrumento en ella, sin tocar el resto de su ficha. */
+    public Socio asignarTemporada(Long id, int temporada, AsignacionTemporada r) {
+        if(temporada<1900 || temporada>2200) throw new IllegalArgumentException("La temporada no es válida");
+        var s=socio(id);
+        var instrumento=catalogos.require("instrumentos",r.instrumento());
+        if(r.desfase()!=null && !instrumento.permiteDesfase) throw new IllegalArgumentException("Este instrumento no admite desfase");
+        s.asignaciones.removeIf(a -> a.temporada==temporada);
+        var x=new Asignacion(); x.temporada=temporada; x.instrumento=instrumento.nombre; x.desfase=r.desfase(); s.asignaciones.add(x);
+        s.asignaciones.sort(Comparator.comparingInt((Asignacion a) -> a.temporada).reversed());
+        return socios.save(s);
+    }
+    public void quitarTemporada(Long id, int temporada) {
+        var s=socio(id);
+        if(!s.asignaciones.removeIf(a -> a.temporada==temporada)) throw new NoSuchElementException("El socio no está en esa temporada");
+        socios.save(s);
+    }
     public void deleteSocio(Long id) { var s=socio(id); s.deleted=true; s.estado="baja"; socios.save(s); }
     public List<Articulo> articulos() { return articulos.findAll(); }
     public Articulo articulo(Long id) { return articulos.findById(id).orElseThrow(() -> missing("Artículo")); }

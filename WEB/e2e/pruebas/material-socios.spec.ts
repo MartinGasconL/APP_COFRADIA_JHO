@@ -605,3 +605,83 @@ test('Catálogo: «Editar» lleva al formulario con el nombre a editar @interfaz
   await expect(nombre).toBeFocused();
   await expect(nombre).toBeInViewport();
 });
+
+test('Temporada: añadir un socio existente y quitarlo sin borrar su ficha @interfaz', async ({
+  page,
+}) => {
+  const temporada = {
+    id: 2,
+    anio: 2027,
+    fechaInicio: '2026-09-01',
+    fechaFin: '2027-04-30',
+    actual: true,
+    socios: 1,
+    dias: [],
+    canciones: [],
+  };
+  await page.route('**/api/v1/temporadas/**', (r) => r.fulfill({ json: temporada }));
+  const socios = [
+    {
+      numeroSocio: 1,
+      nombre: 'Ana',
+      apellidos: 'Pérez',
+      estado: 'activo',
+      tipoSocio: 'toque',
+      fechaAlta: '2026-11-01',
+      asignaciones: [] as { temporada: number; instrumento: string; desfase: string | null }[],
+    },
+    {
+      numeroSocio: 2,
+      nombre: 'Bea',
+      apellidos: 'Gil',
+      estado: 'activo',
+      tipoSocio: 'toque',
+      fechaAlta: '2025-01-01',
+      asignaciones: [{ temporada: 2027, instrumento: 'Tambor', desfase: null }],
+    },
+  ];
+  let borrados = 0;
+  await page.route('**/api/v1/socios', (r) => r.fulfill({ json: socios }));
+  await page.route('**/api/v1/socios/*/temporadas/*', (r) => {
+    const [, id, , anio] = new URL(r.request().url()).pathname.split('/api/v1/')[1].split('/');
+    const s = socios.find((x) => x.numeroSocio === +id)!;
+    s.asignaciones = s.asignaciones.filter((a) => a.temporada !== +anio);
+    if (r.request().method() === 'DELETE') {
+      borrados++;
+      return r.fulfill({ status: 204 });
+    }
+    s.asignaciones.push({ temporada: +anio, ...r.request().postDataJSON() });
+    return r.fulfill({ json: s });
+  });
+  await page.goto('/administracion/temporadas/2/socios');
+  const fila = (nombre: string) => page.getByRole('link', { name: nombre, exact: true });
+  await expect(fila('Bea Gil')).toBeVisible();
+  await expect(fila('Ana Pérez')).toHaveCount(0);
+  // «Nuevo socio» abre la ficha con la temporada ya puesta
+  await expect(page.getByRole('link', { name: 'Nuevo socio' })).toHaveAttribute(
+    'href',
+    /temporada=2&anio=2027/,
+  );
+
+  await page.getByRole('button', { name: 'Añadir socio', exact: true }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Añadir socio a la temporada 2027' });
+  // Solo se ofrecen los que aún no están
+  await expect(dialogo.getByRole('combobox', { name: 'Socio' }).locator('option')).toHaveText([
+    'Selecciona un socio',
+    'Ana Pérez',
+  ]);
+  await dialogo.getByRole('combobox', { name: 'Socio' }).selectOption({ label: 'Ana Pérez' });
+  await dialogo.getByRole('combobox', { name: 'Instrumento' }).selectOption('Bombo');
+  await dialogo.getByRole('combobox', { name: 'Desfase' }).selectOption('A');
+  await dialogo.getByRole('button', { name: 'Añadir a la temporada' }).click();
+  await expect(dialogo).toBeHidden();
+  await expect(fila('Ana Pérez')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Ana Pérez/ })).toContainText('Bombo A');
+
+  await page.getByRole('button', { name: 'Quitar a Bea Gil de la temporada' }).click();
+  await page.getByRole('button', { name: 'Confirmar quitar a Bea Gil de la temporada' }).click();
+  await expect(fila('Bea Gil')).toHaveCount(0);
+  expect(borrados).toBe(1);
+  // La ficha del socio sigue existiendo
+  expect(socios.map((s) => s.numeroSocio)).toEqual([1, 2]);
+});

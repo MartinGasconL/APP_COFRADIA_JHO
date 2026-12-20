@@ -185,6 +185,19 @@ class AdminApiTest {
         var a=Map.of("temporada",2026,"instrumento","Bombo","desfase","A");
         mvc.perform(put("/api/v1/socios/"+socio).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("nombre","Ana","asignaciones",List.of(a,a))))).andExpect(status().isBadRequest());
     }
+    @Test void asignarYQuitarTemporadaSinTocarLaFicha() throws Exception {
+        var url="/api/v1/socios/"+socio+"/temporadas/2031";
+        mvc.perform(put(url).contentType(MediaType.APPLICATION_JSON).content("{\"instrumento\":\"Bombo\"}")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.nombre").value(org.hamcrest.Matchers.startsWith("Ana ")))
+            .andExpect(jsonPath("$.asignaciones[0].temporada").value(2031)).andExpect(jsonPath("$.asignaciones[0].instrumento").value("Bombo"));
+        // Repetirlo cambia el instrumento: sigue habiendo una sola asignación por temporada.
+        mvc.perform(put(url).contentType(MediaType.APPLICATION_JSON).content("{\"instrumento\":\"Bombo\"}")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.asignaciones.length()").value(1));
+        mvc.perform(put(url).contentType(MediaType.APPLICATION_JSON).content("{\"instrumento\":\"\"}")).andExpect(status().isBadRequest());
+        mvc.perform(delete(url)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/socios/"+socio)).andExpect(jsonPath("$.asignaciones.length()").value(0));
+        mvc.perform(delete(url)).andExpect(status().isNotFound());
+    }
     @Test void attachmentUploadDownloadDelete() throws Exception {
         var file=new org.springframework.mock.web.MockMultipartFile("file","ficha.pdf","application/pdf","%PDF-1.4 test".getBytes());
         var r=mvc.perform(multipart("/api/v1/socios/"+socio+"/adjuntos").file(file)).andExpect(status().isCreated()).andReturn();

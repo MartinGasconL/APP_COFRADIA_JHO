@@ -194,6 +194,13 @@ export class AdminService {
   remove(kind: string, id: number) {
     return this.http.delete<void>(`${this.base}/${kind}/${id}`);
   }
+  /** Mete al socio en la temporada (o cambia su instrumento en ella) sin tocar el resto de su ficha. */
+  asignarTemporada(socio: number, temporada: number, data: Omit<Asignacion, 'temporada'>) {
+    return this.http.put<Socio>(`${this.base}/socios/${socio}/temporadas/${temporada}`, data);
+  }
+  quitarTemporada(socio: number, temporada: number) {
+    return this.http.delete<void>(`${this.base}/socios/${socio}/temporadas/${temporada}`);
+  }
   inventario() {
     return this.http.get<ArticuloResumen[]>(`${this.base}/inventario/articulos`);
   }
