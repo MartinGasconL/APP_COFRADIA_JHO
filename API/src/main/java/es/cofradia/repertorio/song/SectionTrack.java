@@ -30,17 +30,28 @@ public class SectionTrack {
     @Column(name = "end_seconds", nullable = false)
     private double endSeconds;
 
+    @Column(name = "jefe_tambores", nullable = false)
+    private boolean jefeTambores;
+
+    @Column(name = "jefe_bombos", nullable = false)
+    private boolean jefeBombos;
+
     protected SectionTrack() {}
 
-    public SectionTrack(SongSection section, TrackType type, double startSeconds, double endSeconds) {
+    public SectionTrack(SongSection section, TrackType type, double startSeconds, double endSeconds,
+                        boolean jefeTambores, boolean jefeBombos) {
         this.section = section;
         this.type = type;
         this.startSeconds = startSeconds;
         this.endSeconds = endSeconds;
+        this.jefeTambores = jefeTambores;
+        this.jefeBombos = jefeBombos;
     }
 
     public Long getId() { return id; }
     public TrackType getType() { return type; }
     public double getStartSeconds() { return startSeconds; }
     public double getEndSeconds() { return endSeconds; }
+    public boolean isJefeTambores() { return jefeTambores; }
+    public boolean isJefeBombos() { return jefeBombos; }
 }

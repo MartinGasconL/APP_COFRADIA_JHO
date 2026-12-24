@@ -37,6 +37,8 @@ export interface ParteTrack {
   track: Track;
   start: number;
   end: number;
+  jefeTambores?: boolean;
+  jefeBombos?: boolean;
 }
 
 export interface Parte {
@@ -80,7 +82,7 @@ export interface Song {
 }
 
 type ApiTrack = { id: number; type: string; originalFilename: string; status: TrackStatus; durationSeconds: number | null; version: number };
-type ApiSectionTrack = { type: string; startSeconds: number; endSeconds: number };
+type ApiSectionTrack = { type: string; startSeconds: number; endSeconds: number; jefeTambores?: boolean; jefeBombos?: boolean };
 type ApiSection = { title: string; note: string; startSeconds: number; endSeconds: number; color: string; question: boolean; answer: boolean; desfase: boolean; branchKey: string | null; branchFrom: number | null; branchTo: number | null; branchActive: boolean; tracks: ApiSectionTrack[] };
 type ApiSong = {
   id: number; title: string; description: string; bpm: number; durationSeconds: number;
@@ -181,7 +183,7 @@ export class DataService {
       question: s.question,
       answer: s.answer,
       desfase: s.desfase,
-      tracks: s.tracks.map(t => ({ track: t.type.toLowerCase() as Track, start: t.startSeconds, end: t.endSeconds })),
+      tracks: s.tracks.map(t => ({ track: t.type.toLowerCase() as Track, start: t.startSeconds, end: t.endSeconds, jefeTambores: !!t.jefeTambores, jefeBombos: !!t.jefeBombos })),
     });
 
     const ramas = new Map<string, Rama>();
@@ -223,7 +225,7 @@ export class DataService {
       branchFrom: from,
       branchTo: to,
       branchActive: active,
-      tracks: p.tracks.map(t => ({ type: t.track.toUpperCase(), startSeconds: t.start, endSeconds: t.end })),
+      tracks: p.tracks.map(t => ({ type: t.track.toUpperCase(), startSeconds: t.start, endSeconds: t.end, jefeTambores: !!t.jefeTambores, jefeBombos: !!t.jefeBombos })),
     });
     return {
       title: song.title,

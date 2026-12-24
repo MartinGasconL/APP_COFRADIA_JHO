@@ -709,6 +709,11 @@
     background: var(--card);
     box-shadow: 0 4px 24px #39202612;
   }
+  .form-actions .part-saved {
+    flex: 1 1 200px;
+    color: #166534;
+    font-size: 13px;
+  }
   .form-actions .save-error {
     flex: 1 1 200px;
     font-size: 13px;
@@ -1187,6 +1192,18 @@
   .part.playing strong {
     color: var(--c);
   }
+  .part.playing > i::before {
+    width: 7px;
+    border-radius: 4px;
+    opacity: 1;
+  }
+  .part.playing > i u {
+    top: 0;
+    width: 22px;
+    height: 22px;
+    border-width: 4px;
+    box-shadow: 0 0 0 3px var(--c);
+  }
   .notes {
     position: sticky;
     top: 88px;
@@ -1380,6 +1397,55 @@
     border-radius: 6px;
     background: #fff;
     color: var(--blue);
+  }
+  .range-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+  }
+  .range-controls .range-transport {
+    display: flex;
+    flex-wrap: nowrap;
+  }
+  .range-controls .range-transport button {
+    grid-column: auto;
+  }
+  .range-cursor {
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .range-cursor b {
+    color: var(--blue);
+    font-size: 17px;
+    font-variant-numeric: tabular-nums;
+  }
+  .range-limits {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .range-limit {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
+  .range-limit .range-num {
+    max-width: none;
+    font-size: 12px;
+  }
+  .range-here {
+    min-height: 36px;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--blue);
+    font-size: 12px;
+  }
+  .range-here:disabled {
+    opacity: 0.5;
   }
   .part-preview {
     border-top: 1px solid var(--border);

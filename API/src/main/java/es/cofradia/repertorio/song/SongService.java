@@ -92,7 +92,7 @@ public class SongService {
                     // [start,end] es un recorte dentro del audio de la pista (offset en segundos con decimales)
                     double start = Math.max(0, t.startSeconds());
                     double end = Math.max(start + 0.05, t.endSeconds());
-                    section.addTrack(t.type(), start, end);
+                    section.addTrack(t.type(), start, end, t.jefeTambores(), t.jefeBombos());
                 }
             }
             s.getSections().add(section);
@@ -108,7 +108,8 @@ public class SongService {
                         x.getStartSeconds(), x.getEndSeconds(), x.getColor(), x.isQuestion(), x.isAnswer(), x.isDesfase(),
                         x.getBranchKey(), x.getBranchFrom(), x.getBranchTo(), x.isBranchActive(),
                         x.getTrackParts().stream()
-                                .map(t -> new SongDto.SectionTrackResponse(t.getType(), t.getStartSeconds(), t.getEndSeconds()))
+                                .map(t -> new SongDto.SectionTrackResponse(t.getType(), t.getStartSeconds(), t.getEndSeconds(),
+                                        t.isJefeTambores(), t.isJefeBombos()))
                                 .toList()))
                 .toList();
         return new SongDto.Response(s.getId(), s.getTitle(), s.getDescription(), s.getBpm(),

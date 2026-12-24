@@ -13,9 +13,9 @@ import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { Adjunto, AdminService, Hito, Material, Prestamo, TipoHito, today } from '../admin.service';
 import { fechaLarga } from '../temporada.service';
+import { MAX_UPLOAD_BYTES } from '../data.service';
 
 const euros = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
-const MAXIMO = 20 * 1024 * 1024;
 
 interface Paso {
   tipo: TipoHito;
@@ -23,7 +23,6 @@ interface Paso {
   accion: string;
   /** Entrega o devolución de material: piden su estado por escrito. */
   material: boolean;
-  /** Solo la entrega exige fotos; en la devolución son opcionales. */
   fotos: boolean;
 }
 
@@ -616,12 +615,12 @@ export class PrestamoHitos implements OnInit, OnDestroy {
     const input = ev.target as HTMLInputElement;
     const files = Array.from(input.files ?? []);
     input.value = '';
-    const grande = files.find((f) => f.size > MAXIMO);
-    this.formError.set(grande ? `«${grande.name}» supera los 20 MB.` : '');
+    const grande = files.find((f) => f.size > MAX_UPLOAD_BYTES);
+    this.formError.set(grande ? `«${grande.name}» supera los 95 MB.` : '');
     this.fotos.update((l) => [
       ...l,
       ...files
-        .filter((f) => f.size <= MAXIMO)
+        .filter((f) => f.size <= MAX_UPLOAD_BYTES)
         .map((file) => ({ file, url: URL.createObjectURL(file) })),
     ]);
     if (this.fotos().length > 10) {

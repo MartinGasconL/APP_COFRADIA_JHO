@@ -24,7 +24,6 @@ export interface Socio {
   fechaAlta: string;
   notas: string;
   fechaFirma: string | null;
-  /** Miembro de la junta: sale arriba al elegir socio. */
   junta: boolean;
   asignaciones: Asignacion[];
 }

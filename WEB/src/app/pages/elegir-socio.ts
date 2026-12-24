@@ -2,26 +2,20 @@ import { Component, ElementRef, Input, computed, forwardRef, inject, signal } fr
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { Socio } from '../admin.service';
 
-/** Sin mayúsculas ni tildes: «jose» encuentra a «José». */
-const plano = (t: string) =>
-  t
+const sinTildes = (texto: string) =>
+  texto
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLocaleLowerCase('es');
 
-const nombreDe = (s: Socio) => `${s.nombre} ${s.apellidos ?? ''}`.trim();
+const nombreCompleto = (s: Socio) => `${s.nombre} ${s.apellidos ?? ''}`.trim();
 
-/**
- * Desplegable de socios con buscador: se escribe parte del nombre o los apellidos y la lista se filtra.
- * Los socios de la junta salen siempre arriba.
- * Se usa como cualquier campo: <app-elegir-socio name="x" [(ngModel)]="..." [socios]="..." etiqueta="..." />
- */
 @Component({
   selector: 'app-elegir-socio',
   providers: [
     { provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => ElegirSocio), multi: true },
   ],
-  host: { '(focusout)': 'salir($event)' },
+  host: { '(focusout)': 'alSalir($event)' },
   template: `
     <input
       type="search"
@@ -32,42 +26,34 @@ const nombreDe = (s: Socio) => `${s.nombre} ${s.apellidos ?? ''}`.trim();
       [attr.aria-label]="etiqueta"
       [attr.aria-expanded]="abierta()"
       [attr.aria-controls]="idLista"
-      [attr.aria-activedescendant]="abierta() && activa() >= 0 ? idLista + '-' + activa() : null"
-      [placeholder]="elegido() ? nombre(elegido()!) : textoVacio"
+      [attr.aria-activedescendant]="abierta() ? idOpcion(activa()) : null"
+      [placeholder]="textoElegido() || textoVacio"
       [disabled]="desactivado()"
-      [value]="abierta() ? busqueda() : elegido() ? nombre(elegido()!) : ''"
+      [value]="abierta() ? busqueda() : textoElegido()"
       (focus)="abrir()"
       (click)="abrir()"
-      (input)="escribir($any($event.target).value)"
+      (input)="buscar($any($event.target).value)"
       (keydown)="tecla($event)"
     />
     @if (abierta()) {
       <ul class="es-lista" role="listbox" [id]="idLista" [attr.aria-label]="etiqueta">
-        @if (!busqueda().trim()) {
+        @for (opcion of opciones(); track opcion?.numeroSocio ?? 0; let i = $index) {
           <li
             role="option"
-            class="es-vacio"
-            [id]="idLista + '-0'"
-            [class.activa]="activa() === 0"
-            [attr.aria-selected]="valor() === null"
+            [id]="idOpcion(i)"
+            [class.activa]="activa() === i"
+            [class.es-vacio]="!opcion"
+            [attr.aria-selected]="valor() === (opcion?.numeroSocio ?? null)"
             (mousedown)="$event.preventDefault()"
-            (click)="elegir(null)"
+            (click)="elegir(opcion)"
           >
-            {{ textoVacio }}
-          </li>
-        }
-        @for (s of filtrados(); track s.numeroSocio; let i = $index) {
-          <li
-            role="option"
-            [id]="idLista + '-' + (i + desfase())"
-            [class.activa]="activa() === i + desfase()"
-            [attr.aria-selected]="valor() === s.numeroSocio"
-            (mousedown)="$event.preventDefault()"
-            (click)="elegir(s)"
-          >
-            <span>{{ nombre(s) }}</span>
-            @if (s.junta) {
-              <small class="es-junta">Junta</small>
+            @if (opcion) {
+              <span>{{ nombre(opcion) }}</span>
+              @if (opcion.junta) {
+                <small class="es-junta">Junta</small>
+              }
+            } @else {
+              {{ textoVacio }}
             }
           </li>
         } @empty {
@@ -132,76 +118,84 @@ const nombreDe = (s: Socio) => `${s.nombre} ${s.apellidos ?? ''}`.trim();
   ],
 })
 export class ElegirSocio implements ControlValueAccessor {
-  private static siguiente = 0;
-  readonly idLista = `elegir-socio-${ElegirSocio.siguiente++}`;
+  private static contador = 0;
+  readonly idLista = `elegir-socio-${ElegirSocio.contador++}`;
   private host = inject(ElementRef<HTMLElement>);
 
-  /** Nombre del campo para el lector de pantalla (el texto de su etiqueta). */
   @Input() etiqueta = 'Socio';
-  /** Texto de la opción vacía. */
   @Input() textoVacio = 'Elige un socio…';
-  @Input() set socios(v: Socio[] | null | undefined) {
-    this.todos.set(v ?? []);
+  @Input() set socios(lista: Socio[] | null | undefined) {
+    this.todos.set(lista ?? []);
   }
 
   private todos = signal<Socio[]>([]);
-  /** La junta arriba; el resto, en el orden en que llegan. */
-  private ordenados = computed(() => {
-    const l = this.todos();
-    return [...l.filter((s) => s.junta), ...l.filter((s) => !s.junta)];
-  });
+  private juntaPrimero = computed(() => [
+    ...this.todos().filter((s) => s.junta),
+    ...this.todos().filter((s) => !s.junta),
+  ]);
   valor = signal<number | null>(null);
-  elegido = computed(() => this.todos().find((s) => s.numeroSocio === this.valor()) ?? null);
   busqueda = signal('');
   abierta = signal(false);
-  activa = signal(-1);
+  activa = signal(0);
   desactivado = signal(false);
-  filtrados = computed(() => {
-    const palabras = plano(this.busqueda()).split(/\s+/).filter(Boolean);
-    if (!palabras.length) return this.ordenados();
-    return this.ordenados().filter((s) => {
-      const texto = plano(nombreDe(s));
-      return palabras.every((p) => texto.includes(p));
+  nombre = nombreCompleto;
+
+  textoElegido = computed(() => {
+    const elegido = this.todos().find((s) => s.numeroSocio === this.valor());
+    return elegido ? nombreCompleto(elegido) : '';
+  });
+
+  opciones = computed<(Socio | null)[]>(() => {
+    const palabras = sinTildes(this.busqueda()).split(/\s+/).filter(Boolean);
+    if (!palabras.length) return [null, ...this.juntaPrimero()];
+    return this.juntaPrimero().filter((s) => {
+      const nombre = sinTildes(nombreCompleto(s));
+      return palabras.every((p) => nombre.includes(p));
     });
   });
-  /** Sin búsqueda, la primera opción es la vacía. */
-  desfase = computed(() => (this.busqueda().trim() ? 0 : 1));
-  nombre = nombreDe;
 
-  private onChange: (v: number | null) => void = () => {};
+  private onChange: (valor: number | null) => void = () => {};
   private onTouched: () => void = () => {};
 
-  writeValue(v: number | null) {
-    this.valor.set(v ?? null);
+  writeValue(valor: number | null) {
+    this.valor.set(valor ?? null);
   }
-  registerOnChange(fn: (v: number | null) => void) {
+  registerOnChange(fn: (valor: number | null) => void) {
     this.onChange = fn;
   }
   registerOnTouched(fn: () => void) {
     this.onTouched = fn;
   }
-  setDisabledState(d: boolean) {
-    this.desactivado.set(d);
+  setDisabledState(desactivado: boolean) {
+    this.desactivado.set(desactivado);
+  }
+
+  idOpcion(i: number) {
+    return `${this.idLista}-${i}`;
   }
 
   abrir() {
     if (this.abierta()) return;
     this.busqueda.set('');
     this.abierta.set(true);
-    const i = this.ordenados().findIndex((s) => s.numeroSocio === this.valor());
-    this.activa.set(i >= 0 ? i + 1 : 0);
+    this.activa.set(
+      Math.max(
+        0,
+        this.opciones().findIndex((s) => (s?.numeroSocio ?? null) === this.valor()),
+      ),
+    );
   }
 
-  escribir(texto: string) {
+  buscar(texto: string) {
     this.busqueda.set(texto);
     this.abierta.set(true);
     this.activa.set(0);
   }
 
-  elegir(s: Socio | null) {
-    const v = s?.numeroSocio ?? null;
-    this.valor.set(v);
-    this.onChange(v);
+  elegir(socio: Socio | null) {
+    const valor = socio?.numeroSocio ?? null;
+    this.valor.set(valor);
+    this.onChange(valor);
     this.cerrar();
   }
 
@@ -211,40 +205,32 @@ export class ElegirSocio implements ControlValueAccessor {
     this.onTouched();
   }
 
-  /** Al salir del campo (con el tabulador o pulsando fuera) se cierra sin cambiar el socio elegido. */
-  salir(e: FocusEvent) {
+  alSalir(e: FocusEvent) {
     if (!this.host.nativeElement.contains(e.relatedTarget as Node | null)) this.cerrar();
   }
 
   tecla(e: KeyboardEvent) {
-    const total = this.filtrados().length + this.desfase();
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (!this.abierta()) return this.abrir();
-      if (!total) return;
-      const paso = e.key === 'ArrowDown' ? 1 : -1;
-      this.activa.update((i) => (i + paso + total) % total);
-      this.verActiva();
-    } else if (e.key === 'Enter') {
-      // Dentro de un formulario, Intro elige el socio en vez de enviarlo.
-      if (!this.abierta()) return;
+      this.moverActiva(e.key === 'ArrowDown' ? 1 : -1);
+    } else if (e.key === 'Enter' && this.abierta()) {
       e.preventDefault();
-      const i = this.activa() - this.desfase();
-      if (i === -1) this.elegir(null);
-      else if (this.filtrados()[i]) this.elegir(this.filtrados()[i]);
+      const opcion = this.opciones()[this.activa()];
+      if (opcion !== undefined) this.elegir(opcion);
     } else if (e.key === 'Escape' && this.abierta()) {
-      // Cierra la lista sin cerrar el diálogo que la contiene.
       e.preventDefault();
       e.stopPropagation();
       this.cerrar();
     }
   }
 
-  private verActiva() {
+  private moverActiva(paso: number) {
+    const total = this.opciones().length;
+    if (!total) return;
+    this.activa.update((i) => (i + paso + total) % total);
     setTimeout(() =>
-      this.host.nativeElement
-        .querySelector(`#${this.idLista}-${this.activa()}`)
-        ?.scrollIntoView({ block: 'nearest' }),
+      document.getElementById(this.idOpcion(this.activa()))?.scrollIntoView({ block: 'nearest' }),
     );
   }
 }

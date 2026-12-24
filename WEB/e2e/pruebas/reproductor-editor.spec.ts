@@ -156,3 +156,93 @@ test('vista previa sanea HTML y renderiza diagramas válidos e inválidos @inter
   await text.fill('```mermaid\nnot-a-valid-diagram\n```');
   await expect(dialog.locator('.md-mermaid.is-error')).toContainText('revisa su sintaxis');
 });
+
+test('parte: quién toca cada fragmento, cursor de reproducción y segundos con decimales @interfaz', async ({
+  page,
+}) => {
+  await mockRepertorio(page);
+  let guardada: any = null;
+  await page.route(/\/api\/v1\/songs\/1$/, (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    guardada = route.request().postDataJSON();
+    return route.fulfill({ json: { id: 1, ...guardada, tracks: [], sections: [] } });
+  });
+  await page.goto('/administracion/canciones/1');
+  await page
+    .getByRole('button', { name: 'Editar Llamada de entrada con todos los instrumentos' })
+    .first()
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Editar parte', exact: true });
+  await expect(dialog.getByRole('button', { name: 'Reproducir solo esta pista' })).toBeEnabled();
+
+  const tambores = dialog.getByRole('checkbox', { name: 'Jefe de tambores' });
+  const bombos = dialog.getByRole('checkbox', { name: 'Jefe de bombos' });
+  await expect(tambores).not.toBeChecked();
+  await tambores.check();
+  await bombos.check();
+  await expect(tambores).toBeChecked();
+  await expect(bombos).toBeChecked();
+
+  await dialog.getByRole('spinbutton', { name: 'Final' }).fill('12.75');
+  await dialog.getByRole('spinbutton', { name: 'Final' }).press('Tab');
+  await expect(dialog.getByText('00:00 — 00:12,75')).toBeVisible();
+
+  const cursor = dialog.getByRole('slider', { name: 'Posición de la reproducción' });
+  await cursor.focus();
+  for (let i = 0; i < 5; i++) await cursor.press('Shift+ArrowRight');
+  await expect(dialog.locator('.range-cursor')).toHaveText('Reproducción 00:00,5 / 03:00');
+  await expect(
+    dialog.getByRole('button', { name: 'Continuar esta pista desde el cursor' }),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Poner el inicio aquí' }).click();
+  await expect(dialog.getByRole('spinbutton', { name: 'Inicio' })).toHaveValue('0.5');
+
+  await dialog.locator('.copy-from').getByRole('button', { name: 'Bombo', exact: true }).click();
+  await expect(dialog.getByRole('spinbutton', { name: 'Final' })).toHaveValue('30');
+  await dialog.getByRole('button', { name: 'Poner el inicio aquí' }).click();
+  await dialog.getByRole('spinbutton', { name: 'Final' }).fill('12.75');
+  await dialog.getByRole('spinbutton', { name: 'Final' }).press('Tab');
+
+  await dialog
+    .locator('.part-track-tabs')
+    .getByRole('button', { name: /^Todos/ })
+    .click();
+  await expect(dialog.getByText('Todos juntos — toca en esta parte')).toBeVisible();
+  await dialog.getByRole('checkbox', { name: 'Jefe de bombos' }).check();
+
+  await dialog.getByRole('button', { name: 'Guardar parte', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'guardada' })).toHaveText(
+    'Parte «Llamada de entrada con todos los instrumentos» guardada.',
+  );
+  expect(guardada).not.toBeNull();
+  const pistas = guardada.sections.find(
+    (s: any) => s.title === 'Llamada de entrada con todos los instrumentos',
+  ).tracks;
+  expect(pistas.find((t: any) => t.type === 'TAMBOR')).toMatchObject({
+    startSeconds: 0.5,
+    endSeconds: 12.75,
+    jefeTambores: true,
+    jefeBombos: true,
+  });
+  expect(pistas.find((t: any) => t.type === 'COMPLETA')).toMatchObject({
+    jefeTambores: false,
+    jefeBombos: true,
+  });
+});
+
+test('parte: si no se puede guardar, la ventana sigue abierta con el aviso @interfaz', async ({
+  page,
+}) => {
+  await mockRepertorio(page);
+  await page.goto('/administracion/canciones/1');
+  await page
+    .getByRole('button', { name: 'Editar Llamada de entrada con todos los instrumentos' })
+    .first()
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Editar parte', exact: true });
+  await dialog.getByRole('textbox', { name: 'Título' }).fill('Llamada nueva');
+  await dialog.getByRole('button', { name: 'Guardar parte', exact: true }).click();
+  await expect(dialog.getByText(/^No se pudo guardar la parte/)).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: 'Título' })).toHaveValue('Llamada nueva');
+});

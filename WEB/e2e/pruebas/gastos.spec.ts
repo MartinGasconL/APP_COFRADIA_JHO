@@ -230,7 +230,6 @@ test('gastos: un abono es de un socio o de texto libre @interfaz', async ({ page
   const dialogo = page.getByRole('dialog');
   await dialogo.getByLabel('Título').fill('Cuota');
   await dialogo.getByLabel('Importe (€)').fill('30');
-  // El socio se busca escribiendo; la junta sale arriba
   const socio = dialogo.getByRole('combobox', { name: 'Socio' });
   const opciones = dialogo.getByRole('listbox', { name: 'Socio' }).getByRole('option');
   await socio.click();

@@ -20,8 +20,8 @@ public final class SongDto {
     public record SectionRequest(
             @NotBlank String title,
             String note,
-            @Min(0) int startSeconds,
-            @Min(1) int endSeconds,
+            @DecimalMin("0") double startSeconds,
+            @DecimalMin(value = "0", inclusive = false) double endSeconds,
             @NotBlank String color,
             boolean question,
             boolean answer,
@@ -32,9 +32,11 @@ public final class SongDto {
             Boolean branchActive,
             List<SectionTrackRequest> tracks) {}
 
-    public record SectionTrackRequest(@NotNull TrackType type, @DecimalMin("0") double startSeconds, @DecimalMin("0") double endSeconds) {}
+    public record SectionTrackRequest(@NotNull TrackType type, @DecimalMin("0") double startSeconds, @DecimalMin("0") double endSeconds,
+            boolean jefeTambores, boolean jefeBombos) {}
 
-    public record SectionTrackResponse(TrackType type, double startSeconds, double endSeconds) {}
+    public record SectionTrackResponse(TrackType type, double startSeconds, double endSeconds,
+            boolean jefeTambores, boolean jefeBombos) {}
 
     public record TrackResponse(
             Long id,
@@ -51,7 +53,7 @@ public final class SongDto {
     }
 
     public record SectionResponse(
-            Long id, String title, String note, int startSeconds, int endSeconds,
+            Long id, String title, String note, double startSeconds, double endSeconds,
             String color, boolean question, boolean answer, boolean desfase,
             String branchKey, Integer branchFrom, Integer branchTo, boolean branchActive,
             List<SectionTrackResponse> tracks) {}

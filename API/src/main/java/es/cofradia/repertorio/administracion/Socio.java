@@ -15,7 +15,6 @@ public class Socio {
     public LocalDate fechaAlta;
     @Column(columnDefinition="TEXT") public String notas;
     public LocalDate fechaFirma;
-    /** Miembro de la junta: sale arriba al elegir socio. */
     public boolean junta;
     public boolean deleted;
     @ElementCollection @CollectionTable(name="socio_asignaciones", joinColumns=@JoinColumn(name="socio_id"))

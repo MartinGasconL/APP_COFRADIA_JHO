@@ -25,7 +25,7 @@ public class Ficheros {
         String ext = original.substring(original.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
         if (!TYPES.containsKey(ext)) throw new IllegalArgumentException(soloFotos ? "Usa una foto JPG, PNG o WEBP" : "Usa PDF, JPG, PNG o WEBP");
         if (soloFotos && !TYPES.get(ext).startsWith("image/")) throw new IllegalArgumentException("Usa una foto JPG, PNG o WEBP");
-        if (file.isEmpty() || file.getSize() > 20 * 1024 * 1024) throw new IllegalArgumentException("El archivo debe tener contenido y no superar 20 MB");
+        if (file.isEmpty() || file.getSize() > 95L * 1024 * 1024) throw new IllegalArgumentException("El archivo debe tener contenido y no superar 95 MB");
         if (original.length() > 255) throw new IllegalArgumentException("El nombre del archivo es demasiado largo");
         var a = new Adjunto();
         a.nombre = original; a.tipo = TYPES.get(ext);

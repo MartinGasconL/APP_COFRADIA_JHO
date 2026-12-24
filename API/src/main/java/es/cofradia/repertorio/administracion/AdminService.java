@@ -49,7 +49,7 @@ public class AdminService {
         s.nombre=r.nombre().trim(); s.apellidos=r.apellidos(); s.email=r.email(); s.direccion=r.direccion();
         s.tipoSocio=catalogos.optional("tipos-socio",r.tipoSocio()); s.estado=r.estado()==null?"activo":r.estado();
         s.fechaAlta=r.fechaAlta()==null?LocalDate.now():r.fechaAlta(); s.notas=r.notas(); s.fechaFirma=r.fechaFirma();
-        s.junta=Boolean.TRUE.equals(r.junta());
+        s.junta=r.junta();
         s.asignaciones.clear(); s.asignaciones.addAll(asignaciones); return socios.save(s);
     }
     /** Mete al socio en una temporada o cambia su instrumento en ella, sin tocar el resto de su ficha. */

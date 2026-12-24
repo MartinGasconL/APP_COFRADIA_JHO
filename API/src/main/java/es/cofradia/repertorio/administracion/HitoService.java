@@ -60,7 +60,6 @@ public class HitoService {
         if (texto != null && texto.length() > 10_000) throw bad("El texto es demasiado largo.");
         if (imagenes.size() > MAX_FOTOS) throw bad("Como máximo " + MAX_FOTOS + " fotos cada vez.");
         if (r.tipo().deMaterial() && texto == null) throw bad("Describe en qué estado está el material.");
-        // Las fotos solo son obligatorias al entregar; al devolver, opcionales.
         if (r.tipo() == Hito.Tipo.ENTREGA && imagenes.isEmpty()) throw bad("Añade al menos una foto del estado del material.");
 
         Hito h = new Hito();

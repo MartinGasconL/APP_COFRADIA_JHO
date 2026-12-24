@@ -118,7 +118,6 @@ class AdminApiTest {
             .andExpect(status().isCreated()).andReturn().getResponse().getContentAsByteArray()).get("id").asLong();
         hito(id,"FIANZA_PAGADA","2026-11-02").andExpect(status().isConflict());
         hito(id,"DEVOLUCION","2026-10-31").andExpect(status().isBadRequest());
-        // La devolución pide el estado por escrito, pero no fotos.
         mvc.perform(multipart(url).file(datos.apply(Map.of("tipo","DEVOLUCION","fecha","2026-12-01","texto"," ")))).andExpect(status().isBadRequest());
         mvc.perform(multipart(url).file(datos.apply(Map.of("tipo","DEVOLUCION","fecha","2026-12-01","texto","Sin daños"))))
             .andExpect(status().isCreated()).andExpect(jsonPath("$.fotos.length()").value(0));

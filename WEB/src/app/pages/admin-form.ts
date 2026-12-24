@@ -345,7 +345,7 @@ import {
           @if (!id) {
             <p>Guarda la ficha para añadir archivos.</p>
           } @else {
-            <p>PDF, JPG, PNG o WEBP. Máximo 20 MB por archivo.</p>
+            <p>PDF, JPG, PNG o WEBP. Máximo 95 MB por archivo.</p>
             <div class="admin-fields">
               <label
                 >Subir archivo<input

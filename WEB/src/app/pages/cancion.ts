@@ -3,7 +3,7 @@ import { Component, computed, effect, inject, OnDestroy, OnInit, signal } from '
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { DataService, Parte, Track, TRACKS, TRACK_LABEL, TRACK_SHORT } from '../data.service';
+import { DataService, Parte, ParteTrack, Track, TRACKS, TRACK_LABEL, TRACK_SHORT } from '../data.service';
 import { AudioEngine } from '../audio-engine';
 import { InfoView } from '../info/info-view';
 
@@ -78,7 +78,7 @@ import { InfoView } from '../info/info-view';
     </header>
     @for (part of s.partes; track part.name) {
     <button class="part"
-      [class.playing]="engine.position() >= part.start && engine.position() < part.end"
+      [class.playing]="isPlaying(part)"
       [class.selected]="selectedPart() === part"
       [style.--c]="part.color | partColor" (click)="playPart(part)">
       <i><u></u></i>
@@ -87,7 +87,7 @@ import { InfoView } from '../info/info-view';
         <strong>{{ part.name }}</strong>
         <span>{{ part.note }}</span>
         <p>
-          @for (t of part.tracks; track t.track) { <em>{{ short[t.track] }}</em> }
+          @for (t of part.tracks; track t.track) { <em>{{ short[t.track] }}{{ jefes(t) }}</em> }
           <em class="pink" *ngIf="part.question || part.answer">{{ part.question ? 'Pregunta' : 'Respuesta' }}</em>
           <em class="tag-desfase" *ngIf="part.desfase">Desfase</em>
         </p>
@@ -246,6 +246,19 @@ export class Cancion implements OnInit, OnDestroy {
   pct() {
     const d = this.engine.duration();
     return d ? (this.engine.position() / d) * 100 : 0;
+  }
+
+  isPlaying(part: Parte) {
+    const position = this.engine.position();
+    const started = this.engine.playing() || position > 0;
+    return started && position >= part.start && position < part.end;
+  }
+
+  jefes(t: ParteTrack) {
+    if (t.jefeTambores && t.jefeBombos) return ' · jefes de tambores y bombos';
+    if (t.jefeTambores) return ' · jefe de tambores';
+    if (t.jefeBombos) return ' · jefe de bombos';
+    return '';
   }
 
   fmt(n: number) {

@@ -7,7 +7,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, map, of, throwError } from 'rxjs';
 import { DataService, Parte, ParteTrack, Song, TrackInfo, TRACKS, Track, TRACK_LABEL, TRACK_SHORT } from '../data.service';
 import { RecorderDialog } from './recorder-dialog';
-import { PartRangeBar, TimeRange } from './part-range-bar';
+import { PartRangeBar, TimeRange, formatTime } from './part-range-bar';
 import { AudioEngine, TrackWindow } from '../audio-engine';
 import { InfoView } from '../info/info-view';
 import { InfoEditorDialog } from '../info/info-editor-dialog';
@@ -169,6 +169,7 @@ const STATUS_LABEL: Record<string, string> = {
 </section>
 
 <div class="form-actions">
+  @if (partSaved()) { <small class="part-saved" role="status">{{ partSaved() }}</small> }
   @if (saveError()) { <small class="save-error">{{ saveError() }}</small> }
   <button type="button" class="primary-btn" (click)="save()" [disabled]="saving()">
     {{ saving() ? 'Guardando…' : 'Guardar canción' }}
@@ -209,6 +210,38 @@ const STATUS_LABEL: Record<string, string> = {
           {{ labels[activeTab()] }} — toca en esta parte
         </label>
         @if (rangeOf(activeTab()); as r) {
+          <fieldset>
+            <legend>Quién lo toca</legend>
+            <label><input type="checkbox" [name]="'jefeTambores-' + activeTab()" [(ngModel)]="r.jefeTambores"> Jefe de tambores</label>
+            <label><input type="checkbox" [name]="'jefeBombos-' + activeTab()" [(ngModel)]="r.jefeBombos"> Jefe de bombos</label>
+          </fieldset>
+          <app-part-range-bar
+            [duration]="song.duration"
+            [start]="r.start" [end]="r.end"
+            [occupied]="trackOccupied(activeTab())"
+            [position]="engine.position()"
+            (startChange)="setTrackRange(activeTab(), $event, r.end)"
+            (endChange)="setTrackRange(activeTab(), r.start, $event)"
+            (seek)="seekTo(activeTab(), $event)"></app-part-range-bar>
+          <div class="range-controls">
+            <div class="range-transport">
+              <button type="button" class="play" (click)="previewTrack(activeTab())" [disabled]="!trackHasAudio(activeTab())" [title]="playTrackLabel()" [attr.aria-label]="playTrackLabel()"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg></button>
+              <button type="button" (click)="pause()" [disabled]="!trackHasAudio(activeTab())" title="Pausar" aria-label="Pausar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+              <button type="button" (click)="stop()" [disabled]="!trackHasAudio(activeTab())" title="Parar" aria-label="Parar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M6 6h12v12H6z"/></svg></button>
+            </div>
+            <span class="range-cursor">Reproducción <b>{{ fmt(engine.position()) }}</b> / {{ fmt(song.duration) }}</span>
+          </div>
+          <div class="range-limits">
+            <div class="range-limit">
+              <label class="range-num">Inicio <input [value]="r.start" (change)="setTrackRange(activeTab(), +$any($event.target).value, r.end)" type="number" min="0" step="any" inputmode="decimal" [max]="song.duration"></label>
+              <button type="button" class="range-here" (click)="setTrackRange(activeTab(), engine.position(), r.end)" [disabled]="engine.position() >= r.end">Poner el inicio aquí</button>
+            </div>
+            <div class="range-limit">
+              <label class="range-num">Final <input [value]="r.end" (change)="setTrackRange(activeTab(), r.start, +$any($event.target).value)" type="number" min="0" step="any" inputmode="decimal" [max]="song.duration"></label>
+              <button type="button" class="range-here" (click)="setTrackRange(activeTab(), r.start, engine.position())" [disabled]="engine.position() <= r.start">Poner el final aquí</button>
+            </div>
+          </div>
+          @if (!trackHasAudio(activeTab())) { <small class="range-hint">Sin audio para {{ labels[activeTab()] | lowercase }}.</small> }
           <div class="copy-from">
             Copiar intervalo de:
             @for (t of tracks; track t) {
@@ -217,21 +250,6 @@ const STATUS_LABEL: Record<string, string> = {
               }
             }
           </div>
-          <app-part-range-bar
-            [duration]="song.duration"
-            [start]="r.start" [end]="r.end"
-            [occupied]="trackOccupied(activeTab())"
-            [position]="engine.position()"
-            (startChange)="setTrackRange(activeTab(), $event, r.end)"
-            (endChange)="setTrackRange(activeTab(), r.start, $event)"></app-part-range-bar>
-          <div class="range-transport">
-            <button type="button" class="play" (click)="previewTrack(activeTab())" [disabled]="!trackHasAudio(activeTab())" title="Reproducir solo esta pista"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg></button>
-            <button type="button" (click)="engine.pause()" [disabled]="!trackHasAudio(activeTab())" title="Pausar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
-            <button type="button" (click)="engine.stop()" [disabled]="!trackHasAudio(activeTab())" title="Parar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M6 6h12v12H6z"/></svg></button>
-            <label class="range-num">Inicio <input [ngModel]="r.start" (ngModelChange)="setTrackRange(activeTab(), $event, r.end)" name="tstart" type="number" min="0" [max]="song.duration"></label>
-            <label class="range-num">Final <input [ngModel]="r.end" (ngModelChange)="setTrackRange(activeTab(), r.start, $event)" name="tend" type="number" min="0" [max]="song.duration"></label>
-          </div>
-          @if (!trackHasAudio(activeTab())) { <small class="range-hint">Sin audio para {{ labels[activeTab()] | lowercase }}.</small> }
         } @else {
           <p class="range-hint">Activa esta pista para definir su intervalo.</p>
         }
@@ -241,8 +259,8 @@ const STATUS_LABEL: Record<string, string> = {
         <button type="button" class="play" (click)="previewPart()" [disabled]="!hasAudio() || !partDraft.tracks.length" title="Reproducir la parte completa">
           <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg> Escuchar la parte completa
         </button>
-        <button type="button" (click)="engine.pause()" [disabled]="!hasAudio()" title="Pausar"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
-        <button type="button" (click)="engine.stop()" [disabled]="!hasAudio()" title="Parar"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M6 6h12v12H6z"/></svg></button>
+        <button type="button" (click)="pause()" [disabled]="!hasAudio()" title="Pausar"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+        <button type="button" (click)="stop()" [disabled]="!hasAudio()" title="Parar"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M6 6h12v12H6z"/></svg></button>
         @if (!hasAudio()) { <small class="range-hint">Sube audio de la canción para escuchar.</small> }
       </div>
     </div>
@@ -255,7 +273,7 @@ const STATUS_LABEL: Record<string, string> = {
     @if (overlapError()) { <div class="range-error">{{ overlapError() }}</div> }
     <footer>
       <button type="button" class="outline" (click)="closePart()">Cancelar</button>
-      <button>Guardar parte</button>
+      <button [disabled]="savingPart()">{{ savingPart() ? 'Guardando…' : 'Guardar parte' }}</button>
     </footer>
   </form>
 </div>
@@ -289,7 +307,11 @@ export class CancionForm implements OnInit, OnDestroy {
   partDraft!: Parte;
   recordingFor = signal<Track | null>(null);
   overlapError = signal<string | null>(null);
+  resumeFrom = signal<number | null>(null);
+  private lastPlayback: Playback | null = null;
   saving = signal(false);
+  savingPart = signal(false);
+  partSaved = signal<string | null>(null);
   saveError = signal<string | null>(null);
   activeTab = signal<Track>('tambor');
   ready = signal(false);
@@ -377,7 +399,7 @@ export class CancionForm implements OnInit, OnDestroy {
 
   ensureSaved = (): Observable<number> => {
     if (this.song.id) return of(this.song.id);
-    if (!this.song.title.trim()) return throwError(() => new Error('Ponle un título a la canción antes de subir archivos.'));
+    if (!this.song.title.trim()) return throwError(() => new Error('Ponle un título a la canción antes de guardar.'));
     return this.data.create(this.song).pipe(map(saved => {
       this.song.id = saved.id;
       this.editing = true;
@@ -425,9 +447,7 @@ export class CancionForm implements OnInit, OnDestroy {
     });
   }
 
-  fmt(n: number) {
-    return `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
-  }
+  fmt = formatTime;
 
   // --- Clonar intervalos entre pistas (todas las partes) ---
 
@@ -477,7 +497,8 @@ export class CancionForm implements OnInit, OnDestroy {
   }
 
   openPart(index: number | null = null) {
-    this.engine.stop();
+    this.stop();
+    this.partSaved.set(null);
     this.editingPartIndex.set(index);
     this.overlapError.set(null);
     this.activeTab.set('tambor');
@@ -493,7 +514,7 @@ export class CancionForm implements OnInit, OnDestroy {
   }
 
   closePart() {
-    this.engine.stop();
+    this.stop();
     this.showPopup.set(false);
   }
 
@@ -535,8 +556,8 @@ export class CancionForm implements OnInit, OnDestroy {
   setTrackRange(track: Track, start: number, end: number) {
     const t = this.rangeOf(track);
     if (!t) return;
-    t.start = Math.max(0, Math.round(start));
-    t.end = Math.min(this.song.duration, Math.round(end));
+    t.start = Math.max(0, roundToHundredths(start));
+    t.end = Math.min(this.song.duration, roundToHundredths(end));
   }
 
   /** El hueco libre MÁS GRANDE para esta pista (así una parte nueva no queda encajonada). */
@@ -558,24 +579,69 @@ export class CancionForm implements OnInit, OnDestroy {
       .filter(t => this.engine.loadedTracks().includes(t.track))
       .map(t => ({ track: t.track, start: t.start, end: t.end }));
     if (!this.hasAudio() || !windows.length) return;
-    this.engine.play(this.spanStart(), this.spanEnd(), windows);
+    if (this.resume('part')) return;
+    this.play({ kind: 'part', to: this.spanEnd(), windows }, this.spanStart());
   }
 
   previewTrack(track: Track) {
     const r = this.rangeOf(track);
     if (!r || !this.trackHasAudio(track)) return;
-    this.engine.play(r.start, r.end, [{ track, start: r.start, end: r.end }]);
+    if (this.resume('track', track)) return;
+    this.play({ kind: 'track', track, to: r.end, windows: [{ track, start: r.start, end: r.end }] }, r.start);
+  }
+
+  playTrackLabel() {
+    return this.resumeFrom() === null ? 'Reproducir solo esta pista' : 'Continuar esta pista desde el cursor';
+  }
+
+  seekTo(track: Track, seconds: number) {
+    const wholeTrack: Playback = { kind: 'track', track, windows: [{ track, start: 0, end: this.song.duration }] };
+    if (this.engine.playing() && this.trackHasAudio(track)) {
+      this.play(wholeTrack, seconds);
+      return;
+    }
+    this.engine.seek(seconds);
+    this.lastPlayback = wholeTrack;
+    this.resumeFrom.set(seconds);
+  }
+
+  pause() {
+    if (!this.engine.playing()) return;
+    this.engine.pause();
+    this.resumeFrom.set(this.engine.position());
+  }
+
+  stop() {
+    this.engine.stop();
+    this.resumeFrom.set(null);
+    this.lastPlayback = null;
+  }
+
+  private play(playback: Playback, from: number) {
+    this.lastPlayback = playback;
+    this.resumeFrom.set(null);
+    this.engine.play(from, playback.to, playback.windows);
+  }
+
+  private resume(kind: Playback['kind'], track?: Track) {
+    const from = this.resumeFrom();
+    const last = this.lastPlayback;
+    if (from === null || last?.kind !== kind || last.track !== track) return false;
+    if (last.to !== undefined && from >= last.to) return false;
+    this.play(last, from);
+    return true;
   }
 
   savePart() {
+    if (this.savingPart()) return;
     const d = this.partDraft;
     if (!d.tracks.length) {
       this.overlapError.set('Añade al menos una pista a la parte.');
       return;
     }
     for (const t of d.tracks) {
-      t.start = Math.max(0, Math.round(t.start));
-      t.end = Math.min(this.song.duration, Math.round(t.end));
+      t.start = Math.max(0, roundToHundredths(t.start));
+      t.end = Math.min(this.song.duration, roundToHundredths(t.end));
       if (t.end <= t.start) {
         this.overlapError.set(`El intervalo de ${LABEL[t.track].toLowerCase()} no es válido.`);
         return;
@@ -588,11 +654,28 @@ export class CancionForm implements OnInit, OnDestroy {
     d.start = this.spanStart();
     d.end = this.spanEnd();
     this.overlapError.set(null);
+
+    const previousParts = this.song.partes;
+    const parts = [...previousParts];
     const i = this.editingPartIndex();
-    if (i === null) this.song.partes.push(d);
-    else this.song.partes[i] = d;
-    this.song.partes.sort((a, b) => a.start - b.start);
-    this.closePart();
+    if (i === null) parts.push(d);
+    else parts[i] = d;
+    this.song.partes = parts.sort((a, b) => a.start - b.start);
+
+    this.savingPart.set(true);
+    const request: Observable<unknown> = this.song.id ? this.data.update(this.song) : this.ensureSaved();
+    request.subscribe({
+      next: () => {
+        this.savingPart.set(false);
+        this.partSaved.set(`Parte «${d.name}» guardada.`);
+        this.closePart();
+      },
+      error: err => {
+        this.song.partes = previousParts;
+        this.savingPart.set(false);
+        this.overlapError.set('No se pudo guardar la parte: ' + this.msg(err));
+      },
+    });
   }
 
   save() {
@@ -617,4 +700,15 @@ export class CancionForm implements OnInit, OnDestroy {
     const e = err as { error?: { detail?: string; message?: string }; message?: string; status?: number };
     return e?.error?.detail || e?.error?.message || e?.message || (e?.status ? `HTTP ${e.status}` : 'error desconocido');
   }
+}
+
+function roundToHundredths(seconds: number) {
+  return Math.round((+seconds || 0) * 100) / 100;
+}
+
+interface Playback {
+  kind: 'track' | 'part';
+  track?: Track;
+  to?: number;
+  windows: TrackWindow[];
 }

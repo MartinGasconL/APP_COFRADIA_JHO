@@ -23,10 +23,10 @@ public class SongSection {
     private String note;
 
     @Column(name = "start_seconds", nullable = false)
-    private int startSeconds;
+    private double startSeconds;
 
     @Column(name = "end_seconds", nullable = false)
-    private int endSeconds;
+    private double endSeconds;
 
     @Column(nullable = false)
     private String color;
@@ -65,7 +65,7 @@ public class SongSection {
 
     protected SongSection() {}
 
-    public SongSection(Song song, String title, String note, int start, int end, String color,
+    public SongSection(Song song, String title, String note, double start, double end, String color,
                        boolean question, boolean answer, boolean desfase, int order,
                        String branchKey, Integer branchFrom, Integer branchTo, boolean branchActive) {
         this.song = song;
@@ -84,15 +84,15 @@ public class SongSection {
         this.branchActive = branchActive;
     }
 
-    public void addTrack(TrackType type, double start, double end) {
-        trackParts.add(new SectionTrack(this, type, start, end));
+    public void addTrack(TrackType type, double start, double end, boolean jefeTambores, boolean jefeBombos) {
+        trackParts.add(new SectionTrack(this, type, start, end, jefeTambores, jefeBombos));
     }
 
     public Long getId() { return id; }
     public String getTitle() { return title; }
     public String getNote() { return note; }
-    public int getStartSeconds() { return startSeconds; }
-    public int getEndSeconds() { return endSeconds; }
+    public double getStartSeconds() { return startSeconds; }
+    public double getEndSeconds() { return endSeconds; }
     public String getColor() { return color; }
     public boolean isQuestion() { return question; }
     public boolean isAnswer() { return answer; }

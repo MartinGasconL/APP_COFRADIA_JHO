@@ -14,10 +14,10 @@ import {
 } from '../gastos.service';
 import { TemporadaService, fechaLarga } from '../temporada.service';
 import { ElegirSocio } from './elegir-socio';
+import { MAX_UPLOAD_BYTES } from '../data.service';
 
 const euros = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
 type Quien = 'SOCIO' | 'COMERCIO' | 'OTRO';
-const MAXIMO = 20 * 1024 * 1024;
 
 /** Pestaña «Gastos» de una temporada: dinero que entra (abonos) y que sale (gastos), con justificantes. */
 @Component({
@@ -616,7 +616,7 @@ const MAXIMO = 20 * 1024 * 1024;
               }
             </ul>
             @if (!actuales().length && !pendientes().length) {
-              <p>Foto del tique o factura en PDF (máx. 20 MB cada una).</p>
+              <p>Foto del tique o factura en PDF (máx. 95 MB cada una).</p>
             }
           </section>
 
@@ -1249,9 +1249,9 @@ export class Gastos {
     const input = ev.target as HTMLInputElement;
     const files = Array.from(input.files ?? []);
     input.value = '';
-    const grande = files.find((f) => f.size > MAXIMO);
-    this.formError.set(grande ? `«${grande.name}» supera los 20 MB.` : '');
-    this.pendientes.update((p) => [...p, ...files.filter((f) => f.size <= MAXIMO)]);
+    const grande = files.find((f) => f.size > MAX_UPLOAD_BYTES);
+    this.formError.set(grande ? `«${grande.name}» supera los 95 MB.` : '');
+    this.pendientes.update((p) => [...p, ...files.filter((f) => f.size <= MAX_UPLOAD_BYTES)]);
   }
   descartar(f: File) {
     this.pendientes.update((p) => p.filter((x) => x !== f));
