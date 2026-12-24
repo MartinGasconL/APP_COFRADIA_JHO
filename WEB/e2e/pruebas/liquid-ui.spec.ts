@@ -39,7 +39,7 @@ test('superficies legibles con transparencia reducida @interfaz', async ({ page 
   await expect(
     page.getByRole('heading', { name: 'No hay canciones con estos filtros' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Limpiar filtros' }).click();
+  await page.getByRole('button', { name: 'Ver todo el repertorio' }).click();
   await expect(page.locator('.songs > a')).toHaveCount(3);
 });
 
@@ -47,12 +47,24 @@ test('acceso de escritorio con la nueva composición @interfaz', async ({ page }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/login');
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  await expect(page.getByText('Inicia sesión para acceder a tu espacio.')).toBeVisible();
-  await expect(page.getByText('La fuerza de tocar juntos.')).toHaveCount(0);
-  // Logo centrado en la tarjeta
+  await expect(page.getByRole('heading', { name: 'Tambores y bombos', level: 1 })).toBeVisible();
+  await expect(page.getByText('Jesús en el Huerto de los Olivos')).toBeVisible();
+  await expect(page).toHaveTitle('Tambores y bombos · Jesús en el Huerto de los Olivos');
+  await expect(page.getByText('Inicia sesión para acceder a tu espacio.')).toHaveCount(0);
   const tarjeta = (await page.locator('main section').boundingBox())!;
   const logo = (await page.locator('.login-logo').boundingBox())!;
-  expect(Math.abs(tarjeta.x + tarjeta.width / 2 - (logo.x + logo.width / 2))).toBeLessThan(1);
+  const titulo = (await page.getByRole('heading', { name: 'Tambores y bombos' }).boundingBox())!;
+  const cabecera = (await page.locator('main section header > div').boundingBox())!;
+  const centro = (logo.x + cabecera.x + cabecera.width) / 2;
+  expect(Math.abs(tarjeta.x + tarjeta.width / 2 - centro)).toBeLessThan(2);
+  expect(titulo.x).toBeGreaterThan(logo.x + logo.width);
+  const password = page.getByLabel('Contraseña', { exact: true });
+  await password.fill('secreta');
+  await expect(password).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: 'Mostrar contraseña' }).click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await page.getByRole('button', { name: 'Ocultar contraseña' }).click();
+  await expect(password).toHaveAttribute('type', 'password');
   await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('login-1440.png'), fullPage: true });
 });

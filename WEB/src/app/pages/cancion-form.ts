@@ -1,25 +1,24 @@
 import { PartColorPipe } from '../part-color.pipe';
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { CommonModule, Location } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, map, of, throwError } from 'rxjs';
-import { DataService, Parte, ParteTrack, Song, TrackInfo, TRACKS, Track, TRACK_LABEL, TRACK_SHORT } from '../data.service';
+import { DataService, Parte, ParteTrack, Song, TrackInfo, TRACKS, Track, TRACK_LABEL, TRACK_SHORT, TRACK_STATUS_LABEL, TrackStatus } from '../data.service';
 import { RecorderDialog } from './recorder-dialog';
-import { PartRangeBar, TimeRange, formatTime } from './part-range-bar';
+import { PartRangeBar, TimeRange, formatTime, roundToHundredths } from './part-range-bar';
 import { AudioEngine, TrackWindow } from '../audio-engine';
 import { InfoView } from '../info/info-view';
 import { InfoEditorDialog } from '../info/info-editor-dialog';
+import { etiquetasDePistas } from '../etiquetas-parte';
+import { BorrarCancion } from './borrar-cancion';
 
 const COLORS = ['#910000', '#6d28d9', '#0e7490', '#c2410c', '#15803d', '#a16207'];
 const LABEL = TRACK_LABEL;
-const STATUS_LABEL: Record<string, string> = {
-  PENDING: 'sin subir', PROCESSING: 'Convirtiendo…', READY: 'Listo', FAILED: 'Error',
-};
 
 @Component({
-  imports: [PartColorPipe, CommonModule, FormsModule, RouterLink, RecorderDialog, PartRangeBar, InfoView, InfoEditorDialog, A11yModule],
+  imports: [PartColorPipe, CommonModule, FormsModule, RouterLink, RecorderDialog, PartRangeBar, InfoView, InfoEditorDialog, A11yModule, BorrarCancion],
   template: `
 @if (!ready()) {
   <a class="back" routerLink="/administracion/canciones">← Canciones</a>
@@ -28,152 +27,152 @@ const STATUS_LABEL: Record<string, string> = {
 <a class="back" routerLink="/administracion/canciones">← Canciones</a>
 <header class="head">
   <div>
-    <p>ADMINISTRACIÓN · {{ editing ? 'EDICIÓN' : 'ALTA' }}</p>
-    <h1>{{ editing ? 'Editar canción' : 'Crear canción' }}</h1>
-    <span>Edita los datos, organiza las partes y prepara las pistas de la canción.</span>
+    <h1>{{ song.title.trim() || 'Nueva canción' }}</h1>
+    @if (saveError()) {
+      <span class="save-state save-error" role="alert">{{ saveError() }}</span>
+    } @else {
+      <span class="save-state" role="status">{{ saveStateText() }}</span>
+    }
   </div>
 </header>
 
-<section class="form-page">
-  <div class="form-main">
-    <section class="card section">
-      <h2>Información general</h2>
-      <div class="fields two">
-        <label>Título<input [(ngModel)]="song.title" required></label>
-        <label>Tempo (BPM)<input [(ngModel)]="song.bpm" type="number"></label>
-      </div>
-      <label>Descripción<textarea [(ngModel)]="song.description"></textarea></label>
-      <label>Duración (segundos)<input [(ngModel)]="song.duration" type="number"></label>
-      <div class="checks">
-        <label><input [(ngModel)]="song.procesion" type="checkbox"> Procesión</label>
-        <label><input [(ngModel)]="song.exhibicion" type="checkbox"> Exhibición</label>
-      </div>
-    </section>
-
-    <section class="card section info-card">
-      <div class="info-head">
-        <div>
-          <span>INFORMACIÓN DE LA CANCIÓN</span>
-          <h2>Consejos e indicaciones</h2>
-        </div>
-        <button type="button" class="info-edit" (click)="infoOpen.set(true)" title="Abrir editor" aria-label="Abrir editor de información">
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4"/></svg>
-          Abrir editor
-        </button>
-      </div>
-      <p class="section-help">Es lo que verán los socios en la pestaña Información de esta canción.</p>
-      <div class="info-peek"><app-info-view [markdown]="song.info" emptyText="Aún no hay información. Pulsa «Abrir editor» para escribirla." /></div>
-    </section>
-    @if (infoOpen()) {
-      <app-info-editor-dialog [markdown]="song.info" [title]="song.title || 'Nueva canción'" [ensureSong]="ensureSaved" [saveFn]="saveInfo" (closed)="infoOpen.set(false)" />
+<div class="form-main">
+  <section class="card section">
+    <h2>Información general</h2>
+    <div class="fields two">
+      <label>Título<input [(ngModel)]="song.title" required (change)="autosave()"></label>
+      <label>Tempo (BPM)<input [(ngModel)]="song.bpm" type="number" (change)="autosave()"></label>
+    </div>
+    <label>Descripción<textarea [(ngModel)]="song.description" (change)="autosave()"></textarea></label>
+    @if (audioDuration(); as seconds) {
+      <p class="field-static">Duración: <b>{{ fmt(seconds) }}</b> (según el audio)</p>
+    } @else {
+      <label>Duración (segundos)<input [(ngModel)]="song.duration" type="number" min="1" (change)="autosave()"></label>
     }
+    <div class="checks">
+      <label><input [(ngModel)]="song.procesion" type="checkbox" (change)="autosave()"> Procesión</label>
+      <label><input [(ngModel)]="song.exhibicion" type="checkbox" (change)="autosave()"> Exhibición</label>
+    </div>
+  </section>
 
-    <section class="card section">
-      <h2>Pistas</h2>
-      <p class="section-help">Sube un archivo de audio o graba cada instrumento. Las pistas se guardan al subirlas.</p>
-      <div class="track-upload">
-        @for (track of tracks; track track) {
-        <div class="track-card">
-          <span class="track-name">{{ labels[track] }}</span>
-          <div class="track-row">
-            <label class="file-btn" [class.disabled]="uploadingTrack() === track">
-              <input type="file" accept="audio/*,video/mp4,.mp4,.m4a" [disabled]="uploadingTrack() === track" (change)="setTrack(track, $event)">
-              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0 4 4m-4-4-4 4M5 20h14"/></svg>
-              Subir archivo
-            </label>
-            <button type="button" class="rec-btn" (click)="recordingFor.set(track)" title="Grabar desde el micrófono">
-              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 11a6 6 0 0 0 12 0M12 17v4"/></svg>
-              Grabar
-            </button>
-          </div>
-          @if (uploadingTrack() === track) {
-            <small class="track-state" data-s="PROCESSING">Subiendo…</small>
-          } @else if (trackStates()[track]; as info) {
-            <small class="track-state" [attr.data-s]="info.status">
-              {{ info.filename }} · {{ statusLabel(info.status) }}@if (info.status === 'PROCESSING') { (se actualiza solo) }
-            </small>
-          } @else {
-            <small class="track-state" data-s="EMPTY">Sin fichero</small>
-          }
-        </div>
+  <section class="card section info-card">
+    <div class="info-head">
+      <h2>Consejos e indicaciones</h2>
+      <button type="button" class="info-edit" (click)="infoOpen.set(true)" aria-label="Abrir editor de información">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4"/></svg>
+        Abrir editor
+      </button>
+    </div>
+    <p class="section-help">Es lo que verán los socios en la pestaña Información de esta canción.</p>
+    <div class="info-peek"><app-info-view [markdown]="song.info" emptyText="Aún no hay información. Pulsa «Abrir editor» para escribirla." /></div>
+  </section>
+  @if (infoOpen()) {
+    <app-info-editor-dialog [markdown]="song.info" [title]="song.title || 'Nueva canción'" [ensureSong]="ensureSaved" [saveFn]="saveInfo" (closed)="infoOpen.set(false)" />
+  }
+
+  <section class="card section">
+    <h2>Pistas</h2>
+    <p class="section-help">Sube un archivo de audio o graba cada instrumento. Se guardan al momento.</p>
+    <ul class="track-list">
+      @for (track of tracks; track track) {
+      @let info = trackStates()[track];
+      <li>
+        <span class="track-name">{{ labels[track] }}</span>
+        @if (uploadingTrack() === track) {
+          <small class="track-state" data-s="UPLOADING">Subiendo…</small>
+        } @else if (info) {
+          <small class="track-state" [attr.data-s]="info.status" [title]="info.filename">
+            {{ statusLabel(info.status) }}@if (info.status === 'READY' && info.duration) { · {{ fmt(info.duration) }} }
+          </small>
+        } @else {
+          <small class="track-state" data-s="EMPTY">Sin audio</small>
         }
-      </div>
-    </section>
+        <div class="track-actions">
+          <label class="file-btn" [class.secondary]="!!info" [class.disabled]="uploadingTrack() === track">
+            <input type="file" accept="audio/*,video/mp4,.mp4,.m4a" [attr.aria-label]="'Subir audio de ' + labels[track]" [disabled]="uploadingTrack() === track" (change)="setTrack(track, $event)">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0 4 4m-4-4-4 4M5 20h14"/></svg>
+            Subir
+          </label>
+          <button type="button" class="rec-btn" [attr.aria-label]="'Grabar ' + labels[track]" (click)="recordingFor.set(track)">
+            <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 11a6 6 0 0 0 12 0M12 17v4"/></svg>
+            Grabar
+          </button>
+        </div>
+      </li>
+      }
+    </ul>
+  </section>
 
-    <section class="card section">
-      <div class="section-title">
-        <div><h2>Partes</h2><p class="section-help">Define los fragmentos y qué instrumentos intervienen.</p></div>
-        <button class="outline" (click)="openPart()">+ Añadir parte</button>
-      </div>
-      @if (!song.partes.length) { <div class="no-parts">Aún no has añadido partes.</div> }
-      @else {
-      <div class="parts-list">
-        @for (part of song.partes; track $index; let index = $index) {
-        <button (click)="openPart(index)">
-          <i [style.background]="part.color | partColor"></i>
-          <span><b>{{ part.name }}</b><small>{{ fmt(part.start) }} — {{ fmt(part.end) }} · {{ part.note || 'Sin nota' }}</small></span>
-          <em>{{ part.tracks.length }} pistas</em>
-          <strong>Editar ›</strong>
+  <section class="card section">
+    <div class="section-title">
+      <div><h2>Partes</h2><p class="section-help">Define los fragmentos y qué instrumentos intervienen.</p></div>
+      <button class="outline" (click)="openPart()">+ Añadir parte</button>
+    </div>
+    @if (!song.partes.length) { <div class="no-parts">Aún no has añadido partes.</div> }
+    @else {
+    <div class="parts-list">
+      @for (part of song.partes; track $index; let index = $index) {
+      <button (click)="openPart(index)" [attr.aria-label]="'Editar ' + part.name">
+        <i [style.background]="part.color | partColor"></i>
+        <span>
+          <b>{{ part.name }}</b>
+          <small>{{ fmt(part.start) }} — {{ fmt(part.end) }}@if (part.note) { · {{ part.note }} }</small>
+          <span class="part-tags">
+            @for (tag of trackTags(part); track tag) { <em>{{ tag }}</em> }
+            @if (part.question || part.answer) { <em class="pink">{{ part.question ? 'Pregunta' : 'Respuesta' }}</em> }
+            @if (part.desfase) { <em class="tag-desfase">Desfase</em> }
+          </span>
+        </span>
+        <strong aria-hidden="true">›</strong>
+      </button>
+      }
+    </div>
+    }
+  </section>
+
+  <section class="card section">
+    <h2>Tiempos por pista</h2>
+
+    <div class="clone-row">
+      <span>Copiar los tiempos de</span>
+      <select aria-label="Pista de origen" [ngModel]="cloneFrom()" (ngModelChange)="cloneFrom.set($event)">
+        @for (t of tracks; track t) { <option [ngValue]="t">{{ shortLabel(t) }}</option> }
+      </select>
+      <span>a</span>
+      <select aria-label="Pista de destino" [ngModel]="cloneTo()" (ngModelChange)="cloneTo.set($event)">
+        @for (t of tracks; track t) { <option [ngValue]="t">{{ shortLabel(t) }}</option> }
+      </select>
+      <span>en todas las partes</span>
+      <button type="button" class="outline" (click)="cloneIntervals()" [disabled]="cloneFrom() === cloneTo()">Copiar</button>
+      @if (cloneMsg()) { <small role="status">{{ cloneMsg() }}</small> }
+    </div>
+
+    <div class="track-tabs">
+      @for (track of tracks; track track) {
+      <button [class.active]="selectedTrack() === track" (click)="selectedTrack.set(track)">{{ shortLabel(track) }}</button>
+      }
+    </div>
+    <div class="track-map">
+      <div class="map-label">{{ labels[selectedTrack()] }}</div>
+      <div class="map-bar">
+        @for (part of song.partes; track $index) {
+        @let r = partTrackRange(part, selectedTrack());
+        <button
+          [class.available]="!!r"
+          [style.left.%]="(r ? r.start : part.start) / song.duration * 100"
+          [style.width.%]="((r ? r.end : part.end) - (r ? r.start : part.start)) / song.duration * 100"
+          [style.--part-color]="part.color | partColor" [title]="part.name + ' · ' + fmt(r ? r.start : part.start) + ' — ' + fmt(r ? r.end : part.end)" [attr.aria-label]="'Editar ' + part.name" (click)="openPart($index)">
+          <span class="map-name">{{ part.name }}</span><span class="map-number">{{ $index + 1 }}</span>
         </button>
         }
       </div>
-      }
-    </section>
+      <div class="map-bounds"><span>00:00</span><span>{{ fmt(song.duration) }}</span></div>
+    </div>
+  </section>
 
-    <section class="card section">
-      <h2>Distribución por pistas</h2>
-
-      <div class="clone-row">
-        <span>Clonar los intervalos de</span>
-        <select [ngModel]="cloneFrom()" (ngModelChange)="cloneFrom.set($event)">
-          @for (t of tracks; track t) { <option [ngValue]="t">{{ shortLabel(t) }}</option> }
-        </select>
-        <span>a</span>
-        <select [ngModel]="cloneTo()" (ngModelChange)="cloneTo.set($event)">
-          @for (t of tracks; track t) { <option [ngValue]="t">{{ shortLabel(t) }}</option> }
-        </select>
-        <button type="button" class="outline" (click)="cloneIntervals()" [disabled]="cloneFrom() === cloneTo()">Clonar en todas las partes</button>
-        @if (cloneMsg()) { <small>{{ cloneMsg() }}</small> }
-      </div>
-
-      <div class="track-tabs">
-        @for (track of tracks; track track) {
-        <button [class.active]="selectedTrack() === track" (click)="selectedTrack.set(track)">{{ shortLabel(track) }}</button>
-        }
-      </div>
-      <div class="track-map">
-        <div class="map-label">{{ labels[selectedTrack()] }}</div>
-        <div class="map-bar">
-          @for (part of song.partes; track $index) {
-          @let r = partTrackRange(part, selectedTrack());
-          <button
-            [class.available]="!!r"
-            [style.left.%]="(r ? r.start : part.start) / song.duration * 100"
-            [style.width.%]="((r ? r.end : part.end) - (r ? r.start : part.start)) / song.duration * 100"
-            [style.--part-color]="part.color | partColor" [title]="part.name + ' · ' + fmt(r ? r.start : part.start) + ' — ' + fmt(r ? r.end : part.end)" [attr.aria-label]="'Editar ' + part.name" (click)="openPart($index)">
-            <span>{{ part.name }}</span>
-          </button>
-          }
-        </div>
-        <div class="map-bounds"><span>00:00</span><span>{{ fmt(song.duration) }}</span></div>
-      </div>
-    </section>
-  </div>
-
-  <aside class="card notes-side">
-    <h2>Resumen</h2>
-    <p><b>{{ song.partes.length }}</b> partes definidas</p>
-    <p><b>{{ trackCount() }}</b> pistas subidas</p>
-    <p>Guarda la canción para que los socios vean los cambios en el repertorio.</p>
-  </aside>
-</section>
-
-<div class="form-actions">
-  @if (partSaved()) { <small class="part-saved" role="status">{{ partSaved() }}</small> }
-  @if (saveError()) { <small class="save-error">{{ saveError() }}</small> }
-  <button type="button" class="primary-btn" (click)="save()" [disabled]="saving()">
-    {{ saving() ? 'Guardando…' : 'Guardar canción' }}
-  </button>
+  @if (song.id) {
+    <app-borrar-cancion [songId]="song.id" [draft]="song.draft" volverA="/administracion/canciones" />
+  }
 </div>
 
 @if (showPopup()) {
@@ -290,7 +289,6 @@ const STATUS_LABEL: Record<string, string> = {
 })
 export class CancionForm implements OnInit, OnDestroy {
   data = inject(DataService);
-  router = inject(Router);
   route = inject(ActivatedRoute);
   readonly engine = inject(AudioEngine);
 
@@ -309,10 +307,17 @@ export class CancionForm implements OnInit, OnDestroy {
   overlapError = signal<string | null>(null);
   resumeFrom = signal<number | null>(null);
   private lastPlayback: Playback | null = null;
-  saving = signal(false);
   savingPart = signal(false);
-  partSaved = signal<string | null>(null);
+  saveState = signal<'idle' | 'saving' | 'saved'>('idle');
   saveError = signal<string | null>(null);
+  private saveAgain = false;
+  private location = inject(Location);
+  trackTags = etiquetasDePistas;
+
+  audioDuration = computed(() => {
+    const seconds = Object.values(this.trackStates()).map(t => (t?.status === 'READY' ? t.duration ?? 0 : 0));
+    return Math.max(0, ...seconds) || null;
+  });
   activeTab = signal<Track>('tambor');
   ready = signal(false);
   cloneFrom = signal<Track>('tambor');
@@ -322,6 +327,10 @@ export class CancionForm implements OnInit, OnDestroy {
   private poll?: number;
 
   constructor() {
+    effect(() => {
+      const seconds = this.audioDuration();
+      if (seconds && this.ready()) this.song.duration = seconds;
+    });
     const id = Number(this.route.snapshot.paramMap.get('id'));
     const existing = id ? this.data.find(id) : undefined;
     this.editing = !!id;
@@ -370,9 +379,8 @@ export class CancionForm implements OnInit, OnDestroy {
   }
 
   shortLabel(t: Track) { return TRACK_SHORT[t]; }
-  statusLabel(s: string) { return STATUS_LABEL[s] ?? s; }
+  statusLabel(s: TrackStatus) { return TRACK_STATUS_LABEL[s] ?? s; }
   hasAudio() { return this.engine.loadedTracks().length > 0; }
-  trackCount() { return Object.keys(this.trackStates()).length; }
 
   // --- Subida inmediata ---
 
@@ -403,6 +411,7 @@ export class CancionForm implements OnInit, OnDestroy {
     return this.data.create(this.song).pipe(map(saved => {
       this.song.id = saved.id;
       this.editing = true;
+      this.location.replaceState(`/administracion/canciones/${saved.id}`);
       return saved.id;
     }));
   };
@@ -434,12 +443,8 @@ export class CancionForm implements OnInit, OnDestroy {
       return;
     }
     this.uploadingTrack.set(track);
-    this.data.create(this.song).subscribe({
-      next: saved => {
-        this.song.id = saved.id;
-        this.editing = true;
-        doUpload();
-      },
+    this.ensureSaved().subscribe({
+      next: () => doUpload(),
       error: err => {
         this.uploadingTrack.set(null);
         this.saveError.set('No se pudo crear la canción: ' + this.msg(err));
@@ -466,8 +471,9 @@ export class CancionForm implements OnInit, OnDestroy {
     }
     this.recomputeSpans();
     this.cloneMsg.set(n
-      ? `Copiado a ${n} parte(s). Ajusta los segundos y guarda.`
-      : `Ninguna parte tiene "${TRACK_SHORT[from]}" para copiar.`);
+      ? `Copiado en ${n} ${n === 1 ? 'parte' : 'partes'}.`
+      : `Ninguna parte tiene tiempos de ${TRACK_SHORT[from]} para copiar.`);
+    if (n) this.autosave();
   }
 
   copyIntervalFrom(source: Track) {
@@ -498,7 +504,6 @@ export class CancionForm implements OnInit, OnDestroy {
 
   openPart(index: number | null = null) {
     this.stop();
-    this.partSaved.set(null);
     this.editingPartIndex.set(index);
     this.overlapError.set(null);
     this.activeTab.set('tambor');
@@ -667,7 +672,7 @@ export class CancionForm implements OnInit, OnDestroy {
     request.subscribe({
       next: () => {
         this.savingPart.set(false);
-        this.partSaved.set(`Parte «${d.name}» guardada.`);
+        this.saveState.set('saved');
         this.closePart();
       },
       error: err => {
@@ -678,19 +683,35 @@ export class CancionForm implements OnInit, OnDestroy {
     });
   }
 
-  save() {
+  saveStateText() {
+    if (this.saveState() === 'saving') return 'Guardando…';
+    if (this.saveState() === 'saved') return 'Guardado';
+    return this.song.id ? 'Los cambios se guardan solos' : 'Ponle un título para guardarla';
+  }
+
+  autosave() {
     this.saveError.set(null);
     if (!this.song.title.trim()) {
-      this.saveError.set('Ponle un título a la canción.');
+      if (this.song.id) this.saveError.set('El título no puede quedar vacío.');
       return;
     }
-    if (this.saving()) return;
-    this.saving.set(true);
-    const request = this.song.id ? this.data.update(this.song) : this.data.create(this.song);
+    if (this.saveState() === 'saving') {
+      this.saveAgain = true;
+      return;
+    }
+    this.saveState.set('saving');
+    const request: Observable<unknown> = this.song.id ? this.data.update(this.song) : this.ensureSaved();
     request.subscribe({
-      next: () => this.router.navigate(['/administracion/canciones']),
+      next: () => {
+        this.saveState.set('saved');
+        if (this.saveAgain) {
+          this.saveAgain = false;
+          this.autosave();
+        }
+      },
       error: err => {
-        this.saving.set(false);
+        this.saveAgain = false;
+        this.saveState.set('idle');
         this.saveError.set('No se pudo guardar: ' + this.msg(err));
       },
     });
@@ -700,10 +721,6 @@ export class CancionForm implements OnInit, OnDestroy {
     const e = err as { error?: { detail?: string; message?: string }; message?: string; status?: number };
     return e?.error?.detail || e?.error?.message || e?.message || (e?.status ? `HTTP ${e.status}` : 'error desconocido');
   }
-}
-
-function roundToHundredths(seconds: number) {
-  return Math.round((+seconds || 0) * 100) / 100;
 }
 
 interface Playback {

@@ -24,6 +24,10 @@ export const TRACK_SHORT: Record<Track, string> = {
 
 export type TrackStatus = 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED';
 
+export const TRACK_STATUS_LABEL: Record<TrackStatus, string> = {
+  PENDING: 'sin subir', PROCESSING: 'Convirtiendo…', READY: 'Listo', FAILED: 'Error',
+};
+
 export interface TrackInfo {
   type: Track;
   filename: string;

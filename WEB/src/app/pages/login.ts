@@ -8,10 +8,13 @@ import { AuthService, apiErrorMessage } from '../core/auth.service';
   imports: [FormsModule],
   template: `<main>
     <section>
-      <img class="login-logo" src="logo.png" alt="" aria-hidden="true" />
-      <p>COFRADÍA</p>
-      <h1>Repertorio</h1>
-      <span>Inicia sesión para acceder a tu espacio.</span>
+      <header>
+        <img class="login-logo" src="logo.png" alt="" aria-hidden="true" />
+        <div>
+          <h1>Tambores y bombos</h1>
+          <p>Jesús en el Huerto de los Olivos</p>
+        </div>
+      </header>
       @if (expired) {
         <small class="login-note" role="status">Tu sesión ha caducado. Vuelve a entrar.</small>
       }
@@ -26,17 +29,37 @@ import { AuthService, apiErrorMessage } from '../core/auth.service';
             spellcheck="false"
             autofocus /></label
         ><label
-          >Contraseña<input
-            [(ngModel)]="password"
-            name="password"
-            type="password"
-            required
-            autocomplete="current-password"
-        /></label>
+          >Contraseña
+          <span class="login-password">
+            <input
+              [(ngModel)]="password"
+              name="password"
+              [type]="showPassword() ? 'text' : 'password'"
+              required
+              autocomplete="current-password"
+            />
+            <button
+              type="button"
+              class="login-eye"
+              [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              [attr.aria-pressed]="showPassword()"
+              (click)="showPassword.set(!showPassword())"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="3" />
+                @if (showPassword()) {
+                  <path d="M4 4l16 16" />
+                }
+              </svg>
+            </button> </span
+        ></label>
         @if (error()) {
           <small role="alert">{{ error() }}</small>
         }
-        <button [disabled]="busy()">{{ busy() ? 'Entrando…' : 'Entrar' }}</button>
+        <button class="login-submit" [disabled]="busy()">
+          {{ busy() ? 'Entrando…' : 'Entrar' }}
+        </button>
       </form>
       <em>¿No tienes acceso? Pídeselo a la junta de la cofradía.</em>
     </section>
@@ -52,6 +75,7 @@ export class Login {
   password = '';
   error = signal('');
   busy = signal(false);
+  showPassword = signal(false);
   readonly expired = this.route.snapshot.queryParamMap.has('caducada');
 
   enter() {

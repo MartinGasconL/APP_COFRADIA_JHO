@@ -89,9 +89,17 @@ test('filtros, estado vacío y navegación al detalle @interfaz', async ({ page 
   await mockRepertorio(page);
   await page.goto('/repertorio');
   await expect(page.locator('.songs > a')).toHaveCount(3);
-  await page.getByLabel('Buscar canción').fill('plaza');
+  await expect(page.getByRole('status')).toHaveText('3 canciones');
+  await page.getByLabel('Buscar canción').fill('PLAZA');
   await expect(page.locator('.songs > a')).toHaveCount(1);
+  await page.getByLabel('Buscar canción').fill('llamada tambores');
+  await expect(page.locator('.songs > a')).toHaveCount(1);
+  await expect(page.getByLabel('Desfase de bombos')).toHaveCount(0);
+  const filtros = page.getByRole('button', { name: 'Filtros', exact: true });
+  await filtros.click();
+  await expect(filtros).toHaveAttribute('aria-expanded', 'true');
   await page.getByLabel('Desfase de bombos').selectOption('no');
+  await expect(page.getByRole('button', { name: 'Filtros (1 activo)' })).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'No hay canciones con estos filtros' }),
   ).toBeVisible();
@@ -146,7 +154,7 @@ for (const width of [320, 768, 1440]) {
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole('button', { name: '+ Añadir parte', exact: true })).toBeFocused();
-    await page.getByRole('button', { name: 'Grabar', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Grabar Tambor', exact: true }).click();
     await expect(
       page.getByRole('dialog', { name: 'Grabar pista desde el micrófono' }),
     ).toBeVisible();
@@ -197,21 +205,22 @@ test('acceso en móvil y formulario de canción nueva @interfaz', async ({ page 
   await mockRepertorio(page, { user: null });
   await page.goto('/repertorio');
   await expect(page).toHaveURL(/\/login/);
-  await expect(page.getByRole('heading', { name: 'Repertorio' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tambores y bombos' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('login-320.png') });
   await page.getByLabel('Usuario').fill('incorrecto');
-  await page.getByLabel('Contraseña').fill('incorrecta');
+  await page.getByLabel('Contraseña', { exact: true }).fill('incorrecta');
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page.getByRole('alert')).toContainText('Usuario o contraseña incorrectos');
   await page.getByLabel('Usuario').fill(' Admin ');
-  await page.getByLabel('Contraseña').fill('contraseña-de-prueba');
+  await page.getByLabel('Contraseña', { exact: true }).fill('contraseña-de-prueba');
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/\/repertorio$/);
   await page.goto('/administracion/canciones/nueva');
-  await expect(page.getByRole('heading', { name: 'Crear canción' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nueva canción' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Ponle un título' })).toBeVisible();
   await assertLayout(page);
   await page.goto('/administracion/estudio/nueva');
-  await expect(page.getByRole('heading', { name: 'Crear canción' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nueva canción' })).toBeVisible();
   await assertLayout(page);
 });
 

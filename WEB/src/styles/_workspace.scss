@@ -34,7 +34,6 @@
   .section,
   .notes-side,
   .timeline,
-  .notes,
   .info-page {
     padding: 28px;
   }
@@ -50,10 +49,8 @@
     background: #fff9;
   }
   .admin-list > header {
-    padding-block: 20px;
+    padding-block: 16px;
     background: #fff7;
-    letter-spacing: 1px;
-    font-size: 9px;
   }
   .admin-list > a {
     padding-block: 24px;
@@ -143,9 +140,6 @@
     color: var(--color-brand);
     box-shadow: 0 3px 12px #4a0a0a0c;
   }
-  .notes {
-    background: linear-gradient(145deg, #fffdf8d9, #f5e6a880);
-  }
   .part > div {
     margin-bottom: 8px;
     padding: 12px 14px 18px;
@@ -183,7 +177,6 @@
     .section,
     .notes-side,
     .timeline,
-    .notes,
     .info-page {
       padding: 20px;
     }
@@ -205,7 +198,6 @@
   @media (prefers-reduced-transparency: reduce) {
     .card,
     .admin-list,
-    .notes,
     .player,
     .tabs {
       background: var(--surface-solid);

@@ -11,6 +11,10 @@ export function formatTime(seconds: number) {
   return fraction ? `${minutes}:${secs},${fraction}` : `${minutes}:${secs}`;
 }
 
+export function roundToHundredths(seconds: number) {
+  return Math.round((+seconds || 0) * 100) / 100;
+}
+
 const roundToTenth = (seconds: number) => Math.round(seconds * 10) / 10;
 
 /**

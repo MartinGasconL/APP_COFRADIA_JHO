@@ -1,45 +1,53 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { DataService, Song } from '../data.service';
+import { sinTildes } from '../texto';
 
 @Component({
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink],
   styleUrl: './repertorio.scss',
   template: `
-<header class="head repertoire-hero">
-  <div class="hero-copy"><p>LA MÚSICA QUE NOS UNE</p><h1>Repertorio<span>Un mismo compás.</span></h1><span>Encuentra tu marcha, escucha cada parte<br class="desktop-break"> y prepárate para tocar juntos.</span></div>
-  <div class="hero-art" aria-hidden="true"><div class="glass-ring ring-one"></div><div class="glass-ring ring-two"></div><span class="art-note">♬</span></div>
+<header class="head">
+  <div>
+    <h1>Repertorio</h1>
+    <span role="status">{{ filtered().length }} {{ filtered().length === 1 ? 'canción' : 'canciones' }}</span>
+  </div>
 </header>
 
 <section class="filters glass-panel" aria-label="Filtrar repertorio">
-  <label class="search-filter">Buscar canción
-  <input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" placeholder="Escribe un título…"></label>
-  <label>Uso
-  <select [ngModel]="use()" (ngModelChange)="use.set($event)">
-    <option value="todos">Todos los usos</option>
-    <option value="procesion">Procesión</option>
-    <option value="exhibicion">Exhibición</option>
-  </select></label>
-  <label>Pregunta / respuesta
-  <select [ngModel]="qa()" (ngModelChange)="qa.set($event)">
-    <option value="todos">Todas</option>
-    <option value="si">Con respuesta</option>
-    <option value="no">Sin respuesta</option>
-  </select></label>
-  <label>Desfase de bombos
-  <select [ngModel]="desfase()" (ngModelChange)="desfase.set($event)">
-    <option value="todos">Todos</option>
-    <option value="si">Con desfase</option>
-    <option value="no">Sin desfase</option>
-  </select></label>
+  <div class="filter-search">
+    <input type="search" aria-label="Buscar canción" placeholder="Buscar canción…" [ngModel]="search()" (ngModelChange)="search.set($event)">
+    <button type="button" class="filter-button" aria-controls="repertorio-filtros" [attr.aria-expanded]="filtersOpen()" [attr.aria-label]="filterLabel()" (click)="filtersOpen.set(!filtersOpen())">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4-2v-4.5L4 5Z" /></svg>
+      @if (activeFilters()) { <span class="filter-count" aria-hidden="true">{{ activeFilters() }}</span> }
+    </button>
+  </div>
+  @if (filtersOpen()) {
+    <div class="filter-fields" id="repertorio-filtros">
+      <label>Uso
+      <select [ngModel]="use()" (ngModelChange)="use.set($event)">
+        <option value="todos">Todos los usos</option>
+        <option value="procesion">Procesión</option>
+        <option value="exhibicion">Exhibición</option>
+      </select></label>
+      <label>Pregunta / respuesta
+      <select [ngModel]="qa()" (ngModelChange)="qa.set($event)">
+        <option value="todos">Todas</option>
+        <option value="si">Con respuesta</option>
+        <option value="no">Sin respuesta</option>
+      </select></label>
+      <label>Desfase de bombos
+      <select [ngModel]="desfase()" (ngModelChange)="desfase.set($event)">
+        <option value="todos">Todos</option>
+        <option value="si">Con desfase</option>
+        <option value="no">Sin desfase</option>
+      </select></label>
+      @if (hasFilters()) { <button type="button" class="reset-filters" (click)="resetFilters()">Limpiar filtros</button> }
+    </div>
+  }
 </section>
 
-<div class="list-summary">
-  <div><h2>Tu colección</h2><p role="status">{{ filtered().length }} {{ filtered().length === 1 ? 'canción disponible' : 'canciones disponibles' }}</p></div>
-  @if (hasFilters()) { <button type="button" class="reset-filters" (click)="resetFilters()">Limpiar filtros</button> }
-</div>
 <section class="songs">
   @for (s of filtered(); track s.id) {
   <a class="card" [routerLink]="['/repertorio', s.id]">
@@ -48,17 +56,21 @@ import { DataService, Song } from '../data.service';
       <h2>{{ s.title }}</h2>
       <span>{{ s.description }}</span>
       <p>
-        <b *ngIf="s.procesion">Procesión</b>
-        <b *ngIf="s.exhibicion">Exhibición</b>
-        <b class="tag-desfase" *ngIf="hasDesfase(s)">Desfase de bombos</b>
-        <b class="pink" *ngIf="s.qa">Pregunta / respuesta</b>
+        @if (s.procesion) { <b>Procesión</b> }
+        @if (s.exhibicion) { <b>Exhibición</b> }
+        @if (hasDesfase(s)) { <b class="tag-desfase">Desfase de bombos</b> }
+        @if (s.qa) { <b class="pink">Pregunta / respuesta</b> }
       </p>
     </div>
     <aside><strong>{{ format(s.duration) }}</strong><small>{{ s.bpm }} BPM</small></aside>
     <span class="song-arrow" aria-hidden="true">↗</span>
   </a>
   } @empty {
-  <div class="card empty"><h2>No hay canciones con estos filtros</h2><p>Prueba otro título o limpia los filtros para ver todo el repertorio.</p></div>
+  <div class="card empty">
+    <h2>No hay canciones con estos filtros</h2>
+    <p>Prueba con otro título o quita los filtros.</p>
+    <button type="button" class="reset-filters" (click)="resetFilters()">Ver todo el repertorio</button>
+  </div>
   }
 </section>
   `,
@@ -70,7 +82,15 @@ export class Repertorio {
   use = signal('todos');
   qa = signal('todos');
   desfase = signal('todos');
-  hasFilters = computed(() => !!this.search() || this.use() !== 'todos' || this.qa() !== 'todos' || this.desfase() !== 'todos');
+  filtersOpen = signal(false);
+  activeFilters = computed(() => [this.use(), this.qa(), this.desfase()].filter(v => v !== 'todos').length);
+  hasFilters = computed(() => !!this.search().trim() || this.activeFilters() > 0);
+
+  filterLabel() {
+    const n = this.activeFilters();
+    if (!n) return 'Filtros';
+    return n === 1 ? 'Filtros (1 activo)' : `Filtros (${n} activos)`;
+  }
 
   resetFilters() {
     this.search.set('');
@@ -80,17 +100,18 @@ export class Repertorio {
   }
 
   filtered = computed(() => {
-    const search = this.search().toLowerCase();
+    const words = sinTildes(this.search()).split(/\s+/).filter(Boolean);
     const use = this.use();
     const qa = this.qa();
     const desfase = this.desfase();
     return this.data.songs().filter(s => {
       if (s.draft) return false;
+      const title = sinTildes(s.title);
+      const text = words.every(w => title.includes(w));
       const u = use === 'todos' || (use === 'procesion' && s.procesion) || (use === 'exhibicion' && s.exhibicion);
       const q = qa === 'todos' || (qa === 'si') === s.qa;
       const d = desfase === 'todos' || (desfase === 'si') === this.hasDesfase(s);
-      const text = !search || s.title.toLowerCase().includes(search);
-      return u && q && d && text;
+      return text && u && q && d;
     });
   });
 
@@ -103,3 +124,4 @@ export class Repertorio {
     return `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
   }
 }
+

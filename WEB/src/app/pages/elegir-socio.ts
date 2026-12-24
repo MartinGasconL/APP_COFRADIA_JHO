@@ -1,12 +1,7 @@
 import { Component, ElementRef, Input, computed, forwardRef, inject, signal } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { Socio } from '../admin.service';
-
-const sinTildes = (texto: string) =>
-  texto
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLocaleLowerCase('es');
+import { sinTildes } from '../texto';
 
 const nombreCompleto = (s: Socio) => `${s.nombre} ${s.apellidos ?? ''}`.trim();
 

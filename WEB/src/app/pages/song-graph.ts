@@ -2,7 +2,8 @@ import { PartColorPipe } from '../part-color.pipe';
 import { AfterViewInit, Component, ElementRef, EventEmitter, Input, OnDestroy, Output, QueryList, ViewChildren, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
-import { Parte, Song, TRACK_SHORT } from '../data.service';
+import { Parte, Song } from '../data.service';
+import { etiquetasDePistas } from '../etiquetas-parte';
 
 const ROW_H = 96, NODE_R = 7, PAD_T = 24;
 const LBL_W = 220;      // ancho de una etiqueta, sin recortar títulos ni indicativos
@@ -91,12 +92,16 @@ interface GEdge { d: string; color: string; dim?: boolean }
           } @else if (n.shadowed) {
             <em class="tag-off">sustituida</em>
           }
-          @for (t of part.tracks; track t.track) { <em>{{ short[t.track] }}</em> }
-          @if (part.question || part.answer) { <em class="pink">{{ part.question ? 'Preg.' : 'Resp.' }}</em> }
-          @if (part.desfase) { <em class="tag-desfase">Desf.</em> }
+          @for (tag of tags(part); track tag) { <em>{{ tag }}</em> }
+          @if (part.question || part.answer) { <em class="pink">{{ part.question ? 'Pregunta' : 'Respuesta' }}</em> }
+          @if (part.desfase) { <em class="tag-desfase">Desfase</em> }
         </span>
       }
     </button>
+    @if (n.part; as part) {
+      <button type="button" class="graph-more" [style.top.px]="n.y - 11" [style.left.px]="n.lx + n.lw - 36"
+        [attr.aria-label]="'Opciones de ' + (part.name || 'la parte')" (click)="openMobileMenu($event, n)">···</button>
+    }
   }
 </div>
 </div>
@@ -114,7 +119,7 @@ interface GEdge { d: string; color: string; dim?: boolean }
           <strong>{{ part.name || 'Parte' }}</strong>
           <span class="graph-tags">
             @if (n.shadowed) { <em class="tag-off">Sustituida por alternativa</em> }
-            @for (t of part.tracks; track t.track) { <em>{{ short[t.track] }}</em> }
+            @for (tag of tags(part); track tag) { <em>{{ tag }}</em> }
             @if (part.question || part.answer) { <em class="pink">{{ part.question ? 'Pregunta' : 'Respuesta' }}</em> }
             @if (part.desfase) { <em class="tag-desfase">Desfase</em> }
           </span>
@@ -129,7 +134,7 @@ interface GEdge { d: string; color: string; dim?: boolean }
     }
   }
 </div>
-<p class="graph-hint">Toca una parte (bola o título) para escucharla · mantén pulsado para el menú (editar, reordenar, alternativa, …) · en escritorio también puedes mantener pulsada la <b>bola</b> y arrastrarla para reordenar o mover una rama, o arrastrar la bola «＋» a un hueco para insertar.</p>
+<p class="graph-hint">Pulsa una parte para escucharla y «···» para ver sus opciones. En el ordenador también puedes arrastrar la bola para reordenar.</p>
 }
   `,
   styles: [`
@@ -139,7 +144,9 @@ interface GEdge { d: string; color: string; dim?: boolean }
     .graph-svg{display:block;touch-action:pan-y;overflow:visible}
     .g-node{pointer-events:none}
     .g-hit{cursor:grab;touch-action:none}
-    .graph-label{position:absolute;display:grid;gap:5px;text-align:left;border:1px solid var(--border);background:var(--card);padding:10px 12px;border-radius:9px;cursor:pointer;box-sizing:border-box;overflow-wrap:anywhere;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+    .graph-more{position:absolute;z-index:2;width:28px;height:28px;padding:0;border:1px solid var(--border);border-radius:50%;background:var(--card);color:var(--blue);font-size:13px;font-weight:700;line-height:1;cursor:pointer}
+    .graph-more:hover{background:var(--tint)}
+    .graph-label{position:absolute;display:grid;gap:5px;text-align:left;border:1px solid var(--border);background:var(--card);padding:10px 42px 10px 12px;border-radius:9px;cursor:pointer;box-sizing:border-box;overflow-wrap:anywhere;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
     .graph-label.ralign{text-align:right}
     .graph-label.ralign .graph-tags{justify-content:flex-end}
     .graph-label:hover{background:var(--tint)}
@@ -183,7 +190,7 @@ export class SongGraph implements AfterViewInit, OnDestroy {
   /** Botón ▶ de un nodo: escuchar esa parte. */
   @Output() playPart = new EventEmitter<{ ramaId: string | null; index: number }>();
 
-  short = TRACK_SHORT;
+  tags = etiquetasDePistas;
   readonly NODE_R = NODE_R;
 
   dragKey = signal<string | null>(null);

@@ -24,7 +24,7 @@ import { environment } from '../../environments/environment';
       <a class="skip-link" href="#contenido">Saltar al contenido</a>
       <aside id="navigation" [cdkTrapFocus]="navOpen()">
         <header>
-          <img class="brand-logo" src="logo.png" alt="Cofradía" />
+          <img class="brand-logo" src="logo.png" alt="Tambores y bombos" />
           <button type="button" class="nav-close" (click)="closeNav()" aria-label="Cerrar menú">
             ×
           </button>
@@ -155,8 +155,8 @@ import { environment } from '../../environments/environment';
               />
             </svg>
           </button>
-          <span class="topbar-title"><b>Cofradía</b><span> / </span>Espacio de socios</span
-          ><span class="topbar-caption">Tambores y bombos</span>
+          <span class="topbar-title"><b>Tambores y bombos</b><span> / </span>Espacio de socios</span
+          ><span class="topbar-caption">Jesús en el Huerto de los Olivos</span>
           <a
             class="account-link"
             routerLink="/cuenta"
@@ -186,50 +186,52 @@ import { environment } from '../../environments/environment';
         </div>
         <article class="page-content" id="contenido" tabindex="-1"><router-outlet /></article>
       </main>
-      <div
-        class="mobile-dock"
-        role="group"
-        aria-label="Accesos principales"
-        [class.dock-hidden]="navOpen()"
-      >
-        @if (auth.isAdmin()) {
-          <a
-            routerLink="/administracion/temporadas/actual"
-            [class.active]="enTemporadaActual()"
-            [attr.aria-current]="enTemporadaActual() ? 'page' : null"
-            ><svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="3" y="5" width="18" height="16" rx="2" />
-              <path d="M3 10h18M8 3v4M16 3v4" /></svg
-            ><span>Temporada actual</span></a
-          >
-          <a
-            routerLink="/administracion/material/inventario"
-            routerLinkActive="active"
-            ariaCurrentWhenActive="page"
-            ><svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 7l9-4 9 4-9 4-9-4z" />
-              <path d="M3 7v10l9 4 9-4V7M12 11v10" /></svg
-            ><span>Inventario</span></a
-          >
-          <a
-            routerLink="/administracion/temporadas/actual/prestamos"
-            [class.active]="enPrestamos()"
-            [attr.aria-current]="enPrestamos() ? 'page' : null"
-            ><svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M7 7h11l-3-3M17 17H6l3 3" /></svg
-            ><span>Préstamos</span></a
-          >
-        } @else {
-          <!-- Un socio no entra en administración: conserva su acceso al repertorio -->
-          <a routerLink="/repertorio" routerLinkActive="active" ariaCurrentWhenActive="page"
-            ><svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M9 18V5l11-2v13M9 8l11-2" />
-              <ellipse cx="6" cy="18" rx="3" ry="2" />
-              <ellipse cx="17" cy="16" rx="3" ry="2" /></svg
-            ><span>Repertorio</span></a
-          >
-        }
-      </div>
+      @if (!enCancion()) {
+        <div
+          class="mobile-dock"
+          role="group"
+          aria-label="Accesos principales"
+          [class.dock-hidden]="navOpen()"
+        >
+          @if (auth.isAdmin()) {
+            <a
+              routerLink="/administracion/temporadas/actual"
+              [class.active]="enTemporadaActual()"
+              [attr.aria-current]="enTemporadaActual() ? 'page' : null"
+              ><svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="16" rx="2" />
+                <path d="M3 10h18M8 3v4M16 3v4" /></svg
+              ><span>Temporada actual</span></a
+            >
+            <a
+              routerLink="/administracion/material/inventario"
+              routerLinkActive="active"
+              ariaCurrentWhenActive="page"
+              ><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 7l9-4 9 4-9 4-9-4z" />
+                <path d="M3 7v10l9 4 9-4V7M12 11v10" /></svg
+              ><span>Inventario</span></a
+            >
+            <a
+              routerLink="/administracion/temporadas/actual/prestamos"
+              [class.active]="enPrestamos()"
+              [attr.aria-current]="enPrestamos() ? 'page' : null"
+              ><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 7h11l-3-3M17 17H6l3 3" /></svg
+              ><span>Préstamos</span></a
+            >
+          } @else {
+            <!-- Un socio no entra en administración: conserva su acceso al repertorio -->
+            <a routerLink="/repertorio" routerLinkActive="active" ariaCurrentWhenActive="page"
+              ><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 18V5l11-2v13M9 8l11-2" />
+                <ellipse cx="6" cy="18" rx="3" ry="2" />
+                <ellipse cx="17" cy="16" rx="3" ry="2" /></svg
+              ><span>Repertorio</span></a
+            >
+          }
+        </div>
+      }
     </div>
   `,
   styleUrl: './shell.scss',
@@ -254,6 +256,7 @@ export class Shell implements OnInit {
       u.startsWith('/administracion/material/prestamos')
     );
   });
+  enCancion = computed(() => /^\/repertorio\/\d+/.test(this.url()));
   enTemporadas = computed(
     () => this.url().startsWith('/administracion/temporadas') && !this.enPrestamos(),
   );

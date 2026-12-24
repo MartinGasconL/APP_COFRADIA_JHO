@@ -1,7 +1,9 @@
 import { Component, ElementRef, OnDestroy, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { BorrarCancion } from './borrar-cancion';
+import { BarraPosicion, BotonVelocidad } from './controles-audio';
+import { formatTime } from './part-range-bar';
 import { DataService, Parte, Rama, Song, TrackInfo, TRACKS, Track, TRACK_LABEL } from '../data.service';
 import { SongGraph } from './song-graph';
 import { AudioEngine } from '../audio-engine';
@@ -9,7 +11,7 @@ import { AudioEngine } from '../audio-engine';
 const COLORS = ['#910000', '#6d28d9', '#0e7490', '#c2410c', '#15803d', '#a16207'];
 
 @Component({
-  imports: [CommonModule, FormsModule, RouterLink, SongGraph],
+  imports: [FormsModule, RouterLink, SongGraph, BorrarCancion, BarraPosicion, BotonVelocidad],
   template: `
 @if (!ready()) {
   <a class="back" routerLink="/administracion/estudio">← Estudio</a>
@@ -18,18 +20,19 @@ const COLORS = ['#910000', '#6d28d9', '#0e7490', '#c2410c', '#15803d', '#a16207'
 <button type="button" class="back" (click)="backToEstudio()">← Estudio</button>
 <header class="head">
   <div>
-    <p>ESTUDIO · {{ editing ? 'EDICIÓN' : 'ALTA' }}</p>
-    <h1>{{ editing ? 'Editar canción' : 'Crear canción' }}</h1>
-    <span>Se guarda solo mientras editas. El audio se graba dentro de cada parte.</span>
+    <h1>{{ song.title.trim() || 'Nueva canción' }}</h1>
+    @if (autosaveError() || saveError()) {
+      <span class="save-state save-error" role="alert">{{ autosaveError() || saveError() }}</span>
+    } @else {
+      <span class="save-state" role="status">{{ saveStateText() }}</span>
+    }
   </div>
-  <small class="autosave-state">
-    @if (autosaveError()) { <span class="err">⚠ {{ autosaveError() }}</span> }
-    @else if (dirty()) { Guardando cambios… }
-    @else if (lastSaved()) { ✓ Guardado {{ lastSaved()! | date:'HH:mm:ss' }} }
-  </small>
+  @if (song.draft && song.id) {
+    <button type="button" class="primary-btn" (click)="publish()" [disabled]="saving()">{{ saving() ? 'Publicando…' : 'Publicar' }}</button>
+  }
 </header>
 
-<section class="form-page" (input)="markDirty()" (change)="markDirty()">
+<div (input)="markDirty()" (change)="markDirty()">
   <div class="form-main">
     <section class="card section">
       <h2>Información general</h2>
@@ -43,17 +46,21 @@ const COLORS = ['#910000', '#6d28d9', '#0e7490', '#c2410c', '#15803d', '#a16207'
         <label>Tempo (BPM)
           <div class="bpm-field">
             <input [(ngModel)]="song.bpm" type="number">
-            <button type="button" class="bpm-btn" [class.on]="engine.metronomeOn()" (click)="engine.toggleMetronome(song.bpm)"
-              [title]="engine.metronomeOn() ? 'Parar metrónomo' : 'Metrónomo a ' + song.bpm + ' BPM'">
+            <button type="button" class="bpm-btn" [class.on]="engine.metronomeOn()" [attr.aria-pressed]="engine.metronomeOn()" (click)="engine.toggleMetronome(song.bpm)">
               <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="m12 3 6 17H6L12 3Zm0 3-3 9m3-9 1.5 4.5"/></svg>
+              Metrónomo
             </button>
           </div>
         </label>
       </div>
       <label>Descripción<textarea [(ngModel)]="song.description"></textarea></label>
-      <label [class.field-error]="missDuration()">Duración (segundos)
-        <input [(ngModel)]="song.duration" (ngModelChange)="missDuration.set(false)" type="number" min="1">
-      </label>
+      @if (audioDuration(); as seconds) {
+        <p class="field-static">Duración: <b>{{ fmt(seconds) }}</b> (según el audio)</p>
+      } @else {
+        <label [class.field-error]="missDuration()">Duración (segundos)
+          <input [(ngModel)]="song.duration" (ngModelChange)="missDuration.set(false)" type="number" min="1">
+        </label>
+      }
       <div class="checks">
         <label><input [(ngModel)]="song.procesion" type="checkbox"> Procesión</label>
         <label><input [(ngModel)]="song.exhibicion" type="checkbox"> Exhibición</label>
@@ -61,21 +68,25 @@ const COLORS = ['#910000', '#6d28d9', '#0e7490', '#c2410c', '#15803d', '#a16207'
     </section>
 
     <section class="card section">
-      <div class="section-title">
-        <div><h2>Cronograma</h2><p class="section-help">Grafo de partes y ramas. El audio de cada pista se graba al abrir una parte.</p></div>
-        <button type="button" class="outline" (click)="openPart()" [disabled]="navigatingToPart()">
-          {{ navigatingToPart() ? 'Guardando…' : '＋ Añadir parte' }}
-        </button>
-      </div>
-      @if (!song.partes.length) { <div class="no-parts">Aún no has añadido partes.</div> }
+      <h2>Cronograma</h2>
+      <p class="section-help">Partes y ramas de la canción. El audio de cada pista se graba al abrir una parte.</p>
+      @if (!song.partes.length) {
+        <div class="no-parts">
+          <p>Aún no has añadido partes.</p>
+          <button type="button" class="outline" (click)="openPart()" [disabled]="navigatingToPart()">
+            {{ navigatingToPart() ? 'Guardando…' : '+ Añadir parte' }}
+          </button>
+        </div>
+      }
       @else {
         <div class="player mini">
-          <div>
-            <button type="button" class="play" (click)="togglePlay()" [disabled]="!availableTracks().length" [title]="engine.playing() ? 'Pausar' : 'Reproducir'">
-              <svg viewBox="0 0 24 24" width="14" height="14">@if (engine.playing()) { <path fill="currentColor" d="M6 4h4v16H6zM14 4h4v16h-4z"/> } @else { <path fill="currentColor" d="M8 5v14l11-7z"/> }</svg>
+          <div class="seek">
+            <button type="button" class="play" (click)="togglePlay()" [disabled]="!availableTracks().length" [attr.aria-label]="engine.playing() ? 'Pausar' : 'Reproducir'">
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">@if (engine.playing()) { <path fill="currentColor" d="M6 4h4v16H6zM14 4h4v16h-4z"/> } @else { <path fill="currentColor" d="M8 5v14l11-7z"/> }</svg>
             </button>
-            <button type="button" (click)="engine.stop()" [disabled]="!availableTracks().length" title="Parar"><svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M6 6h12v12H6z"/></svg></button>
-            <strong>{{ fmt(engine.position()) }} / {{ fmt(engine.duration()) }}</strong>
+            <button type="button" (click)="engine.stop()" [disabled]="!availableTracks().length" aria-label="Parar"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M6 6h12v12H6z"/></svg></button>
+            <app-barra-posicion />
+            <app-boton-velocidad />
           </div>
           <label>Pista
             <select [ngModel]="selectedTrack()" (ngModelChange)="selectedTrack.set($event)" [disabled]="!availableTracks().length">
@@ -83,18 +94,10 @@ const COLORS = ['#910000', '#6d28d9', '#0e7490', '#c2410c', '#15803d', '#a16207'
               @if (!availableTracks().length) { <option [ngValue]="null">Sin audio</option> }
             </select>
           </label>
-          <label>Velocidad
-            <select [ngModel]="engine.rate()" (ngModelChange)="engine.setRate($event)">
-              <option [ngValue]="0.75">0,75×</option><option [ngValue]="1">1×</option>
-              <option [ngValue]="1.25">1,25×</option><option [ngValue]="1.5">1,5×</option>
-            </select>
-          </label>
-          <div class="progress" (click)="scrub($event)"><span [style.width.%]="pct()"></span></div>
           @if (playHint()) { <small class="err">{{ playHint() }}</small> }
           @else if (engine.loading()) { <small>Cargando audio…</small> }
           @else if (audioBusy()) { <small>Preparando audio subido…</small> }
           @else if (!availableTracks().length) { <small class="ok">Sin audio. Graba pistas dentro de las partes.</small> }
-          @else { <small class="ok">Toca una parte del grafo para escucharla.</small> }
         </div>
 
         <app-song-graph [song]="song"
@@ -106,22 +109,12 @@ const COLORS = ['#910000', '#6d28d9', '#0e7490', '#c2410c', '#15803d', '#a16207'
           (changed)="markDirty()"></app-song-graph>
       }
     </section>
+
+    @if (song.id) {
+      <app-borrar-cancion [songId]="song.id" [draft]="song.draft" volverA="/administracion/estudio" />
+    }
   </div>
 
-  <aside class="card notes-side">
-    <h2>Resumen</h2>
-    <p><b>{{ song.partes.length }}</b> partes definidas</p>
-    @if (song.ramas.length) { <p><b>{{ song.ramas.length }}</b> ramas alternativas</p> }
-    <p>Los cambios se guardan automáticamente. Publica la canción cuando esté lista para los socios.</p>
-  </aside>
-</section>
-
-<div class="form-actions">
-  @if (saveError()) { <small class="save-error">{{ saveError() }}</small> }
-  <label class="draft-toggle"><input type="checkbox" [ngModel]="keepDraft()" (ngModelChange)="keepDraft.set($event)"> Mantener como borrador</label>
-  <button type="button" class="primary-btn" (click)="save()" [disabled]="saving()">
-    {{ saving() ? 'Guardando…' : (keepDraft() ? 'Guardar borrador' : 'Guardar y publicar') }}
-  </button>
 </div>
 
 @if (ctxMenu(); as m) {
@@ -164,7 +157,6 @@ export class EstudioForm implements OnInit, OnDestroy {
   saving = signal(false);
   saveError = signal<string | null>(null);
   ready = signal(false);
-  keepDraft = signal(true);
 
   // Reproductor
   trackStates = signal<Partial<Record<Track, TrackInfo>>>({});
@@ -172,6 +164,10 @@ export class EstudioForm implements OnInit, OnDestroy {
   availableTracks = computed(() => {
     const loaded = this.engine.loadedTracks();
     return TRACKS.filter(t => loaded.includes(t));
+  });
+  audioDuration = computed(() => {
+    const seconds = Object.values(this.trackStates()).map(t => (t?.status === 'READY' ? t.duration ?? 0 : 0));
+    return Math.max(0, ...seconds) || null;
   });
   audioBusy = computed(() => Object.values(this.trackStates()).some(t => t?.status === 'PROCESSING' || t?.status === 'PENDING'));
 
@@ -206,12 +202,10 @@ export class EstudioForm implements OnInit, OnDestroy {
     this.song = existing
       ? structuredClone(existing)
       : { id: 0, title: '', description: '', procesion: false, exhibicion: false, qa: false, bpm: 90, duration: 180, draft: true, info: '', tracks: {}, partes: [], ramas: [] };
-    this.keepDraft.set(this.song.draft);
     if (existing) { this.trackStates.set(structuredClone(existing).tracks); }
     if (id && !existing) {
       this.data.refresh(id).subscribe(song => {
         this.song = structuredClone(song);
-        this.keepDraft.set(song.draft);
         this.trackStates.set(song.tracks);
         this.ready.set(true);
         this.loadAudio();
@@ -228,6 +222,10 @@ export class EstudioForm implements OnInit, OnDestroy {
     effect(() => {
       const t = this.selectedTrack();
       this.engine.setActiveTracks(t ? [t] : []);
+    });
+    effect(() => {
+      const seconds = this.audioDuration();
+      if (seconds && this.ready()) this.song.duration = seconds;
     });
   }
 
@@ -252,20 +250,7 @@ export class EstudioForm implements OnInit, OnDestroy {
 
   togglePlay() { this.engine.playing() ? this.engine.pause() : this.engine.play(); }
 
-  scrub(e: MouseEvent) {
-    const el = e.currentTarget as HTMLElement;
-    const r = (e.clientX - el.getBoundingClientRect().left) / el.clientWidth;
-    this.engine.seek(r * this.engine.duration());
-  }
-
-  pct() {
-    const d = this.engine.duration();
-    return d ? (this.engine.position() / d) * 100 : 0;
-  }
-
-  fmt(n: number) {
-    return `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
-  }
+  fmt = formatTime;
 
   playHint = signal<string | null>(null);
 
@@ -517,24 +502,25 @@ export class EstudioForm implements OnInit, OnDestroy {
     });
   }
 
-  save() {
-    this.saveError.set(null);
-    if (!this.song.title.trim()) {
-      this.saveError.set('Ponle un título a la canción.');
-      return;
-    }
+  saveStateText() {
+    if (this.dirty() || this.saving()) return 'Guardando…';
+    if (this.lastSaved()) return 'Guardado';
+    return this.song.id ? 'Los cambios se guardan solos' : 'Ponle un título para guardarla';
+  }
+
+  publish() {
     if (this.saving()) return;
+    this.saveError.set(null);
     clearTimeout(this.autosaveTimer);
     this.dirty.set(false);
     this.saving.set(true);
-    this.song.draft = this.keepDraft();
-    const published = !this.song.draft;
-    const request = this.song.id ? this.data.update(this.song) : this.data.create(this.song);
-    request.subscribe({
-      next: () => this.router.navigate([published ? '/administracion/canciones' : '/administracion/estudio']),
+    this.song.draft = false;
+    this.data.update(this.song).subscribe({
+      next: () => this.router.navigate(['/administracion/canciones']),
       error: err => {
+        this.song.draft = true;
         this.saving.set(false);
-        this.saveError.set('No se pudo guardar: ' + this.msg(err));
+        this.saveError.set('No se pudo publicar: ' + this.msg(err));
       },
     });
   }

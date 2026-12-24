@@ -1,101 +1,17 @@
 :host {
   display: block;
 }
-.repertoire-hero {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(200px, 1fr);
-  align-items: center;
-  min-height: 270px;
-  padding: 32px 36px;
-  margin-bottom: 24px;
-  border: 1px solid #fff;
-  border-radius: 28px;
-  background: linear-gradient(115deg, #fffaf0ed 15%, #f5e6a890 62%, #ddb6a68a);
-  box-shadow:
-    inset 0 2px 1px #fff,
-    0 10px 36px #4a0a0a04;
-  overflow: hidden;
-}
-.hero-copy {
-  z-index: 1;
-}
-.head p {
-  margin-bottom: 18px;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 2.4px;
-  color: var(--color-brand);
-}
-.head h1 {
-  color: var(--color-brand-dark);
-  font-size: clamp(36px, 3.8vw, 56px);
-  font-weight: 600;
-  letter-spacing: -2px;
-  line-height: 1.05;
-  margin: 0 0 20px;
-}
-.head h1 > span {
-  display: block;
-  font-size: 0.57em;
-  letter-spacing: -0.7px;
-  line-height: 1.4;
-  margin-top: 9px;
-  font-weight: 400;
-  color: var(--muted);
-}
-.hero-copy > span {
-  font-size: 13px;
-  line-height: 1.8;
-  max-width: 400px;
-}
-.hero-art {
-  position: relative;
-  height: 220px;
-  min-width: 0;
-}
-.glass-ring {
-  position: absolute;
-  border-radius: 50%;
-}
-.ring-one {
-  width: 420px;
-  height: 420px;
-  right: 10%;
-  top: -110px;
-  background: radial-gradient(circle, rgb(163 23 23 / 26%) 0%, rgb(163 23 23 / 12%) 42%, transparent 70%);
-  filter: blur(20px);
-}
-.ring-two {
-  width: 340px;
-  height: 340px;
-  right: -8%;
-  bottom: -110px;
-  background: radial-gradient(circle, rgb(232 195 110 / 40%) 0%, rgb(232 195 110 / 18%) 42%, transparent 70%);
-  filter: blur(20px);
-}
-.art-note {
-  position: absolute;
-  top: 65px;
-  right: 40%;
-  font-size: 54px;
-  color: var(--color-brand-dark);
-  transform: rotate(-12deg);
-  text-shadow: 1px 2px 0 #fff9;
-}
 .filters {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  padding: 22px 24px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 16px;
   margin-bottom: 30px;
   border-radius: 24px;
 }
-.filters label {
-  color: var(--muted);
-  font-size: 11px;
-  gap: 8px;
+.filter-search {
+  display: flex;
+  gap: 10px;
 }
 .filters input,
 .filters select {
@@ -107,8 +23,9 @@
   line-height: 1.3;
   font-size: 14px;
 }
-// El campo de búsqueda nativo lleva estilo propio del navegador (más alto y con otra tipografía).
 .filters input[type='search'] {
+  flex: 1;
+  min-width: 0;
   -webkit-appearance: none;
   appearance: none;
 }
@@ -116,33 +33,73 @@
 .filters input[type='search']::-webkit-search-cancel-button {
   -webkit-appearance: none;
 }
+.filter-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid #a98c7d;
+  border-radius: 50%;
+  background: #fffdf8c9;
+  color: var(--color-brand-dark);
+  cursor: pointer;
+}
+.filter-button[aria-expanded='true'] {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: #fff;
+}
+.filter-button svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.filter-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--color-yellow);
+  color: #624516;
+  font-size: 11px;
+  font-weight: 700;
+}
+.filter-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 14px;
+}
+.filter-fields label {
+  color: var(--muted);
+  font-size: 12px;
+  gap: 8px;
+}
+.reset-filters {
+  min-height: 46px;
+  padding: 6px 16px;
+  border: 1px solid var(--tint-border);
+  background: #fff9;
+  border-radius: 100px;
+  font-size: 13px;
+}
 @media (max-width: 600px) {
   .filters input,
   .filters select {
     font-size: 16px;
   }
-}
-.list-summary {
-  margin: 0 4px 18px;
-  min-height: 44px;
-}
-.list-summary h2 {
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: -0.6px;
-  color: var(--color-brand-dark);
-  margin: 0 0 5px;
-}
-.list-summary p {
-  font-size: 11px;
-}
-.reset-filters {
-  min-height: 44px;
-  padding: 6px 14px;
-  border: 1px solid var(--tint-border);
-  background: #fff9;
-  border-radius: 100px;
-  font-size: 12px;
 }
 .songs {
   display: grid;
@@ -289,6 +246,9 @@
   background: #fff9;
   font-size: 20px;
 }
+.empty .reset-filters {
+  margin-top: 6px;
+}
 .empty {
   grid-column: 1 / -1;
   padding: 44px 24px;
@@ -299,58 +259,10 @@
   .songs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .repertoire-hero {
-    padding: 28px;
-    grid-template-columns: minmax(0, 1.3fr) minmax(150px, 1fr);
-  }
-  .hero-art {
-    transform: scale(0.85);
-    transform-origin: center;
-  }
 }
 @media (max-width: 700px) {
-  .repertoire-hero {
+  .filter-fields {
     grid-template-columns: minmax(0, 1fr);
-    min-height: 330px;
-    padding: 26px;
-  }
-  .hero-copy {
-    align-self: start;
-  }
-  .head h1 {
-    font-size: 40px;
-    letter-spacing: -1.6px;
-  }
-  .head h1 > span {
-    font-size: 23px;
-  }
-  .hero-copy > span {
-    max-width: 240px;
-    display: block;
-    font-size: 12px;
-  }
-  .hero-art {
-    position: absolute;
-    width: 210px;
-    height: 200px;
-    right: 0;
-    bottom: 0;
-    transform: scale(0.7);
-    opacity: 0.8;
-  }
-  .art-note {
-    display: none;
-  }
-  .filters {
-    padding: 18px;
-    gap: 14px;
-  }
-  .filters .search-filter,
-  .filters label:last-child {
-    grid-column: auto;
   }
   .songs {
     gap: 14px;
@@ -374,20 +286,6 @@
   .song-cover svg {
     width: 68%;
     left: 16%;
-  }
-  .filters {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .filters .search-filter,
-  .filters label:last-child {
-    grid-column: 1;
-  }
-  .repertoire-hero {
-    min-height: 320px;
-    padding: 24px;
-  }
-  .desktop-break {
-    display: none;
   }
 }
 @media (prefers-reduced-transparency: reduce) {
