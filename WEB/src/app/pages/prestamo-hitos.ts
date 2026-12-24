@@ -21,8 +21,10 @@ interface Paso {
   tipo: TipoHito;
   titulo: string;
   accion: string;
-  /** Entrega o devolución de material: piden su estado por escrito y con fotos. */
+  /** Entrega o devolución de material: piden su estado por escrito. */
   material: boolean;
+  /** Solo la entrega exige fotos; en la devolución son opcionales. */
+  fotos: boolean;
 }
 
 /**
@@ -195,7 +197,7 @@ interface Paso {
                       accept="image/jpeg,image/png,image/webp"
                       (change)="elegir($event)"
                   /></label>
-                  @if (paso.material && !fotos().length) {
+                  @if (paso.fotos && !fotos().length) {
                     <small class="hito-pista">Hace falta al menos una.</small>
                   }
                   <ul class="hito-fotos">
@@ -225,8 +227,8 @@ interface Paso {
                     [disabled]="
                       f.invalid ||
                       guardando() ||
-                      (paso.material &&
-                        (!fotos().length || !elegidas().length || !datos.texto.trim()))
+                      (paso.fotos && !fotos().length) ||
+                      (paso.material && (!elegidas().length || !datos.texto.trim()))
                     "
                   >
                     {{ guardando() ? 'Guardando…' : paso.accion }}
@@ -461,19 +463,28 @@ export class PrestamoHitos implements OnInit, OnDestroy {
       titulo: 'Entrega del material',
       accion: 'Registrar entrega',
       material: true,
+      fotos: true,
     },
-    { tipo: 'FIANZA_PAGADA', titulo: 'Fianza pagada', accion: 'Registrar pago', material: false },
+    {
+      tipo: 'FIANZA_PAGADA',
+      titulo: 'Fianza pagada',
+      accion: 'Registrar pago',
+      material: false,
+      fotos: false,
+    },
     {
       tipo: 'DEVOLUCION',
       titulo: 'Devolución del material',
       accion: 'Registrar devolución',
       material: true,
+      fotos: false,
     },
     {
       tipo: 'FIANZA_DEVUELTA',
       titulo: 'Fianza devuelta',
       accion: 'Registrar devolución de fianza',
       material: false,
+      fotos: false,
     },
   ];
 

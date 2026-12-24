@@ -191,8 +191,9 @@ for (const width of [390, 1440]) {
     await expect(paso('DEVOLUCION')).toContainText('Pendiente: HA3');
     await expect(page.locator('form .status-pill')).toHaveText('en curso');
     await paso('DEVOLUCION').getByRole('button', { name: 'Registrar devolución' }).click();
+    // Al devolver, las fotos son opcionales: basta con el estado por escrito
+    await expect(paso('DEVOLUCION').getByText('Hace falta al menos una.')).toHaveCount(0);
     await paso('DEVOLUCION').getByLabel('Estado del material').fill('Limpio');
-    await paso('DEVOLUCION').getByLabel('Añadir fotos').setInputFiles(foto('habito.png'));
     await paso('DEVOLUCION').getByRole('button', { name: 'Registrar devolución' }).click();
     await expect(page.locator('form .status-pill')).toHaveText('devuelto');
     expect(enviados.slice(3).map((e) => e.piezas)).toEqual([[1], [2]]);

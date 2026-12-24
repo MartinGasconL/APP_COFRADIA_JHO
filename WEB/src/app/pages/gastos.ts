@@ -13,6 +13,7 @@ import {
   TipoApunte,
 } from '../gastos.service';
 import { TemporadaService, fechaLarga } from '../temporada.service';
+import { ElegirSocio } from './elegir-socio';
 
 const euros = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
 type Quien = 'SOCIO' | 'COMERCIO' | 'OTRO';
@@ -20,7 +21,7 @@ const MAXIMO = 20 * 1024 * 1024;
 
 /** Pestaña «Gastos» de una temporada: dinero que entra (abonos) y que sale (gastos), con justificantes. */
 @Component({
-  imports: [FormsModule],
+  imports: [FormsModule, ElegirSocio],
   template: `<section class="admin-workspace">
     <div class="gas-actions">
       <button type="button" class="outline" (click)="nuevo('ABONO')" [disabled]="!temporadaId()">
@@ -436,19 +437,14 @@ const MAXIMO = 20 * 1024 * 1024;
                   }
                 </div>
                 @if (autor() === 'SOCIO') {
-                  <select
+                  <app-elegir-socio
                     name="hechoPorSocio"
-                    aria-label="Socio que lo hizo"
+                    etiqueta="Socio que lo hizo"
+                    [socios]="socios()"
+                    [textoVacio]="draft.estado === 'ADELANTADO' ? 'Elige un socio…' : 'Sin indicar'"
                     [(ngModel)]="draft.hechoPorSocioId"
                     [required]="draft.estado === 'ADELANTADO'"
-                  >
-                    <option [ngValue]="null">
-                      {{ draft.estado === 'ADELANTADO' ? 'Elige un socio…' : 'Sin indicar' }}
-                    </option>
-                    @for (s of socios(); track s.numeroSocio) {
-                      <option [ngValue]="s.numeroSocio">{{ s.nombre }} {{ s.apellidos }}</option>
-                    }
-                  </select>
+                  />
                 } @else {
                   <input
                     name="hechoPor"
@@ -478,12 +474,13 @@ const MAXIMO = 20 * 1024 * 1024;
               </div>
               @switch (quien()) {
                 @case ('SOCIO') {
-                  <select name="socio" aria-label="Socio" [(ngModel)]="draft.socioId" required>
-                    <option [ngValue]="null">Elige un socio…</option>
-                    @for (s of socios(); track s.numeroSocio) {
-                      <option [ngValue]="s.numeroSocio">{{ s.nombre }} {{ s.apellidos }}</option>
-                    }
-                  </select>
+                  <app-elegir-socio
+                    name="socio"
+                    etiqueta="Socio"
+                    [socios]="socios()"
+                    [(ngModel)]="draft.socioId"
+                    required
+                  />
                 }
                 @case ('COMERCIO') {
                   <!-- El alta de un comercio ocupa el sitio del desplegable: sin otra ventana encima. -->

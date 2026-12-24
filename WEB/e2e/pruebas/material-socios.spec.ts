@@ -27,6 +27,7 @@ async function mockAdmin(page: Page) {
         estado: 'activo',
         fechaAlta: '2026-11-01',
         fechaFirma: null,
+        junta: false,
         notas: '',
         asignaciones: [],
       },
@@ -213,7 +214,12 @@ test('Socios: alta, temporada, edición, adjunto y baja @interfaz', async ({ pag
   });
   await expect(page.getByRole('link', { name: '📎 ficha.pdf' })).toBeVisible();
   await page.getByLabel('Apellidos', { exact: true }).fill('García');
+  const junta = page.getByRole('checkbox', { name: 'Miembro de la junta' });
+  await expect(junta).not.toBeChecked();
+  await junta.check();
+  const edicion = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/socios/2'));
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  expect((await edicion).postDataJSON()).toMatchObject({ apellidos: 'García', junta: true });
   await expect(page.getByRole('status')).toHaveText('Cambios guardados');
   page.on('dialog', (d) => d.accept());
   await page.getByRole('button', { name: 'Dar de baja y ocultar socio' }).click();

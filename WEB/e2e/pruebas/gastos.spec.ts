@@ -64,7 +64,11 @@ async function mockGastos(page: Page) {
     if (['prestamos', 'articulos', 'materiales'].includes(path)) return route.fulfill({ json: [] });
     if (path === 'socios')
       return route.fulfill({
-        json: [{ numeroSocio: 10, nombre: 'Rebeca', apellidos: 'Ruiz', asignaciones: [] }],
+        json: [
+          { numeroSocio: 3, nombre: 'Álvaro', apellidos: 'Pérez', junta: false, asignaciones: [] },
+          { numeroSocio: 10, nombre: 'Rebeca', apellidos: 'Ruiz', junta: false, asignaciones: [] },
+          { numeroSocio: 12, nombre: 'José', apellidos: 'Lacasa', junta: true, asignaciones: [] },
+        ],
       });
     if (path === 'catalogos/comercios') {
       if (method === 'GET') return route.fulfill({ json: [{ id: 1, nombre: 'Percusión Aragón' }] });
@@ -226,7 +230,23 @@ test('gastos: un abono es de un socio o de texto libre @interfaz', async ({ page
   const dialogo = page.getByRole('dialog');
   await dialogo.getByLabel('Título').fill('Cuota');
   await dialogo.getByLabel('Importe (€)').fill('30');
-  await dialogo.getByRole('combobox', { name: 'Socio' }).selectOption('Rebeca Ruiz');
+  // El socio se busca escribiendo; la junta sale arriba
+  const socio = dialogo.getByRole('combobox', { name: 'Socio' });
+  const opciones = dialogo.getByRole('listbox', { name: 'Socio' }).getByRole('option');
+  await socio.click();
+  await expect(opciones).toHaveText([
+    'Elige un socio…',
+    /José Lacasa\s*Junta/,
+    'Álvaro Pérez',
+    'Rebeca Ruiz',
+  ]);
+  await socio.fill('alvaro');
+  await expect(opciones).toHaveText(['Álvaro Pérez']);
+  await socio.fill('ruiz reb');
+  await expect(opciones).toHaveText(['Rebeca Ruiz']);
+  await socio.press('Enter');
+  await expect(socio).toHaveValue('Rebeca Ruiz');
+  await expect(dialogo.getByRole('listbox')).toHaveCount(0);
   const alta = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/apuntes'));
   await dialogo.getByRole('button', { name: 'Guardar', exact: true }).click();
   expect((await alta).postDataJSON()).toMatchObject({

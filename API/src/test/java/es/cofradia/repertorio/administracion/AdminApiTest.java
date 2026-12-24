@@ -118,7 +118,10 @@ class AdminApiTest {
             .andExpect(status().isCreated()).andReturn().getResponse().getContentAsByteArray()).get("id").asLong();
         hito(id,"FIANZA_PAGADA","2026-11-02").andExpect(status().isConflict());
         hito(id,"DEVOLUCION","2026-10-31").andExpect(status().isBadRequest());
-        hito(id,"DEVOLUCION","2026-12-01").andExpect(status().isCreated());
+        // La devolución pide el estado por escrito, pero no fotos.
+        mvc.perform(multipart(url).file(datos.apply(Map.of("tipo","DEVOLUCION","fecha","2026-12-01","texto"," ")))).andExpect(status().isBadRequest());
+        mvc.perform(multipart(url).file(datos.apply(Map.of("tipo","DEVOLUCION","fecha","2026-12-01","texto","Sin daños"))))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.fotos.length()").value(0));
         mvc.perform(multipart(url).file(datos.apply(Map.of("tipo","FIANZA_DEVUELTA","fecha","2026-12-01","importe",31)))).andExpect(status().isBadRequest());
         mvc.perform(multipart(url).file(datos.apply(Map.of("tipo","FIANZA_DEVUELTA","fecha","2026-12-01","importe",20,"texto","Se descuenta el parche")))).andExpect(status().isCreated());
         ver(id).andExpect(jsonPath("$.fianzaPagada").value(true)).andExpect(jsonPath("$.fianzaDevuelta").value(true)).andExpect(jsonPath("$.fianzaImporte").value(30.0));
@@ -184,6 +187,13 @@ class AdminApiTest {
         mvc.perform(post("/api/v1/socios").contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"\",\"asignaciones\":[]}")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail").exists());
         var a=Map.of("temporada",2026,"instrumento","Bombo","desfase","A");
         mvc.perform(put("/api/v1/socios/"+socio).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("nombre","Ana","asignaciones",List.of(a,a))))).andExpect(status().isBadRequest());
+    }
+    @Test void miembroDeLaJunta() throws Exception {
+        mvc.perform(get("/api/v1/socios/"+socio)).andExpect(jsonPath("$.junta").value(false));
+        var url="/api/v1/socios/"+socio;
+        mvc.perform(put(url).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("nombre","Ana","junta",true,"asignaciones",List.of())))).andExpect(status().isOk()).andExpect(jsonPath("$.junta").value(true));
+        mvc.perform(get(url)).andExpect(jsonPath("$.junta").value(true));
+        mvc.perform(put(url).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("nombre","Ana","junta",false,"asignaciones",List.of())))).andExpect(jsonPath("$.junta").value(false));
     }
     @Test void asignarYQuitarTemporadaSinTocarLaFicha() throws Exception {
         var url="/api/v1/socios/"+socio+"/temporadas/2031";

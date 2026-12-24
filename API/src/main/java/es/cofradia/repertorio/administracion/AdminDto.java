@@ -10,7 +10,7 @@ public class AdminDto {
     public record SocioRequest(@NotBlank @Size(max=150) String nombre, @Size(max=150) String apellidos,
         @Email @Size(max=254) String email, @Size(max=500) String direccion,
         @Size(max=100) String tipoSocio, @Pattern(regexp="activo|baja") String estado,
-        LocalDate fechaAlta, @Size(max=10000) String notas, LocalDate fechaFirma, @NotNull @Valid List<@NotNull AsignacionRequest> asignaciones) {}
+        LocalDate fechaAlta, @Size(max=10000) String notas, LocalDate fechaFirma, @NotNull @Valid List<@NotNull AsignacionRequest> asignaciones, Boolean junta) {}
     public record ArticuloRequest(@NotBlank @Size(max=100) String nombre, @NotBlank @Pattern(regexp="[A-Za-z]{1,10}") String prefijo, boolean requiereFianza,
         @Pattern(regexp="Adulto|Infantil|Cadete") String grupoEdad, @Pattern(regexp="disponible|roto|descatalogado") String estado, Boolean conCodigo) {}
     public record MaterialRequest(@Size(max=50) String identificador, @NotNull Long articuloId,

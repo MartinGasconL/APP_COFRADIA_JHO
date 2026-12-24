@@ -105,6 +105,10 @@ import {
                   type="date"
                   [(ngModel)]="socio.fechaFirma"
               /></label>
+              <label class="admin-check"
+                ><input type="checkbox" name="junta" [(ngModel)]="socio.junta" />Miembro de la
+                junta</label
+              >
             </div>
             <h2>Asignaciones por temporada</h2>
             @for (a of socio.asignaciones; track $index; let i = $index) {
@@ -434,6 +438,7 @@ export class AdminForm {
     fechaAlta: today(),
     notas: '',
     fechaFirma: null,
+    junta: false,
     asignaciones: [],
   };
   material: Material = {
