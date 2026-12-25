@@ -4,12 +4,3 @@
 @use './styles/patterns';
 @use './app/pages/pages';
 @use './styles/workspace';
-
-html:has(.landing-page) { scroll-padding-top: 0; }
-
-@media (prefers-reduced-motion: no-preference) {
-  html:has(.landing-page) {
-    scroll-behavior: smooth;
-    scroll-snap-type: y proximity;
-  }
-}
