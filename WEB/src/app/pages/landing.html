@@ -1,0 +1,69 @@
+<main class="landing-page" id="inicio">
+  <div class="opening">
+    <header>
+      <a class="brand" href="#inicio" aria-label="Jesús en el Huerto de los Olivos, inicio"><img src="landing/escudo-blanco.png" alt=""><span>Jesús en el Huerto de los Olivos</span></a>
+      <nav class="desktop-nav" aria-label="Navegación principal"><ng-container *ngTemplateOutlet="links" /></nav>
+      <a class="members" routerLink="/socios">Área de socios</a>
+      <details class="mobile-nav" #menu (keydown.escape)="menu.open = false; toggle.focus()">
+        <summary #toggle>Menú</summary>
+        <nav aria-label="Secciones" (click)="closeAfterNavigation(menu)"><ng-container *ngTemplateOutlet="links" /></nav>
+      </details>
+      <ng-template #links><a href="#participar">Ensayos</a><a href="#semana-santa">Semana Santa</a>@if (mostrarHistoria) {<a href="#historia">Historia</a>}</ng-template>
+    </header>
+    <section class="hero">
+      <div><p class="eyebrow">Tambores y bombos</p><h1>La fuerza de<br>tocar <i>juntos.</i></h1>
+      <a class="join" href="#participar">Quiero tocar con vosotros <span>↓</span></a></div>
+      <div class="instrument"><img src="landing/bombo-portada.webp" alt="Bombo granate con maza y cuerdas color marfil"></div>
+    </section>
+  </div>
+  <section id="participar" class="welcome">
+    <div class="welcome-intro">
+      <h2>¿Vienes a tocar?</h2>
+      <p>Empieza a tu ritmo, que aquí todos hemos tenido un primer día.</p>
+      <img class="welcome-drum" src="pistas/bombo.png" alt="" loading="lazy">
+    </div>
+    <div class="invitation">
+      <div class="first-practice">
+        <time datetime="2027-01-15"><b>15</b> enero</time>
+        <div><strong>Primer ensayo</strong><br>Viernes · 19:30<br>Espacio Municipal Eusebio Alegre</div>
+      </div>
+      <dl id="ensayos" class="practice-week" aria-label="Horarios de ensayo">
+        <div><dt>Viernes</dt><dd>19:30–21:00</dd></div>
+        <div><dt>Domingos</dt><dd>12:00–13:00</dd></div>
+        <div><dt>Jueves de febrero</dt><dd><time datetime="19:30">19:30</time></dd></div>
+      </dl>
+      <p>Te enseñamos a tocar desde cero. Si necesitas un tambor, pregunta a cualquier miembro de la junta por los de préstamo.</p>
+      <div class="practice-actions">
+        <a href="mailto:tamboresybombossanmateo@gmail.com">Escribir a la junta</a>
+        <a href="https://www.instagram.com/cofradiasanmateo/">Instagram</a>
+      </div>
+    </div>
+  </section>
+  <section id="semana-santa" class="programme">
+    <div class="night">
+      <h2>Horarios de<br><i>Semana Santa</i></h2>
+      <img class="programme-cornet" src="pistas/corneta.png" width="256" height="256" alt="" loading="lazy">
+      
+    </div>
+    <div class="processions"><h3>Programa de actos</h3>
+      <dl class="agenda">
+        <div><dt>20 de marzo</dt><dd>Pregón del Bajo Gállego</dd></div>
+        <div><dt>Domingo de Ramos</dt><dd>Procesión de Ramos</dd></div>
+        <div><dt>Martes Santo</dt><dd>Vía Crucis</dd></div>
+        <div><dt>Jueves Santo</dt><dd>Rompida de la Hora <small class="act-location"><time datetime="00:00">00:00</time> · Plaza de la Iglesia</small></dd></div>
+        <div><dt>Viernes Santo</dt><dd>Procesión · Iglesia</dd></div>
+      </dl>
+      <p class="pending">Los horarios del pregón, del Domingo de Ramos, del Vía Crucis y del Viernes Santo están pendientes de confirmación.</p>
+    </div>
+  </section>
+  @if (mostrarHistoria) {
+  <section id="historia" class="archive"><figure><img src="landing/archivo-muestra.webp" width="760" height="510" loading="lazy" alt="Recreación de una cuadrilla de tambores en una calle"><figcaption>Imagen de muestra · recreación</figcaption></figure>
+    <div class="archive-heading"><p class="eyebrow">Nuestra historia · Desde 1975</p><h2>Antes que <i>nosotros.</i></h2></div><div class="archive-copy">
+      <p>La cofradía nació en San Mateo de Gállego en 1975. El paso de Jesús en el Huerto de los Olivos le dio su nombre y a sus músicos su primera tarea: acompañarlo el Viernes Santo.</p>
+      <p>Hoy somos 160 en la asociación y 35 tocamos el tambor, el bombo o la corneta. También salimos el Domingo de Ramos, en el Vía Crucis y en la Rompida de la Hora del Jueves Santo.</p>
+      <p>En una foto de procesión se nos reconoce por la túnica color hueso y la capa y el capirote granates. De cerca se aprecia otro detalle: en la medalla que llevamos al cuello aparece el mismo paso que acompañamos.</p>
+      <details><summary>¿Guardas una foto antigua?</summary><p>Si te apetece compartirla, cuéntaselo a la junta. A veces el dato más valioso está detrás de la foto: un año escrito a lápiz, el nombre de quien tocaba o la calle donde se hizo.</p></details>
+    </div></section>
+  }
+  <footer>Jesús en el Huerto de los Olivos <a href="#inicio">Volver arriba ↑</a></footer>
+</main>

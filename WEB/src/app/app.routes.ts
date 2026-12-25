@@ -8,11 +8,12 @@ import { adminGuard, authGuard } from './core/auth.guard';
 import { temporadaActualGuard } from './core/temporada-ruta';
 
 export const routes: Routes = [
+  { path: '', pathMatch: 'full', title: 'Jesús en el Huerto de los Olivos · San Mateo de Gállego', loadComponent: () => import('./pages/landing').then(m => m.Landing) },
   { path: 'login', component: Login },
   {
     path: '', component: Shell, canActivate: [authGuard], children: [
       // El administrador empieza en la bienvenida; un socio, en su repertorio.
-      { path: '', pathMatch: 'full', redirectTo: () => (inject(AuthService).isAdmin() ? 'inicio' : 'repertorio') },
+      { path: 'socios', pathMatch: 'full', redirectTo: () => (inject(AuthService).isAdmin() ? 'inicio' : 'repertorio') },
       { path: 'inicio', loadComponent: () => import('./pages/inicio').then(m => m.Inicio), canActivate: [adminGuard] },
       { path: 'administracion/configuracion', pathMatch: 'full', redirectTo: 'administracion/configuracion/catalogo' },
       { path: 'administracion/configuracion/catalogo', loadComponent: () => import('./pages/catalogos').then(m => m.Catalogos), canActivate: [adminGuard] },
